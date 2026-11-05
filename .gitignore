@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+*.p12
+*.jks
+*.keystore
+*.base64
+*.b64
+.env*

@@ -1,0 +1,8 @@
+{
+  "name": "boothy",
+  "version": "0.2.5",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/boothy*.test.cjs"
+  }
+}
