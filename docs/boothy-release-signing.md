@@ -29,10 +29,10 @@ Repository secrets page: https://github.com/Vickiller-droid/boothy/settings/secr
 
 ## Build after setup
 
-Open Actions → Boothy Android reliability → Run workflow, choose branch `android-private-migration`, check `signed_release`, run. If GitHub does not show the manual-dispatch control for this branch-only workflow, use an authenticated GitHub CLI:
+Open Actions → Boothy Android reliability → Run workflow, choose branch `main`, check `signed_release`, run. If GitHub does not show the manual-dispatch control for this branch-only workflow, use an authenticated GitHub CLI:
 
 ```bash
-gh workflow run boothy-android.yml --repo Vickiller-droid/boothy --ref android-private-migration -f signed_release=true
+gh workflow run boothy-android.yml --repo Vickiller-droid/boothy --ref main -f signed_release=true
 ```
 
 The verify job runs web/native checks and a release smoke build with a disposable CI fixture key. That fixture APK is deleted, never uploaded, and is NOT an owner-signed installer. Only the separate signed-release job can upload `Boothy-0.2.5-OWNER-SIGNED-APK`. It checks the retained certificate fingerprint before upload and removes its temporary keystore. No automatic key generation or debug-signing fallback occurs for distribution.
@@ -44,3 +44,4 @@ The existing 0.2.4 pilot is signed with a disposable debug key. A different perm
 Before distributing: on a test phone, install a build signed with this permanent key, save settings/items/parking, then install a higher-version build signed with the SAME key without uninstalling. Confirm data survives. Repeat the lock-screen warning, full-minute snooze, and all-items-complete cancellation tests. This phone acceptance has not been performed by CI.
 
 Do not attach either private signing file as a public release asset. Do not use the CI fixture key for people. Keep Google Maps billing paused.
+
