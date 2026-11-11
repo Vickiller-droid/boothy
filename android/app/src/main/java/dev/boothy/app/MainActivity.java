@@ -26,6 +26,7 @@ public class MainActivity extends ComponentActivity {
       BASE = ORIGIN + "/assets/boothy/index.html",
       EVENT = "dev.boothy.app.STATE";
   WebView web;
+  CloudAccount account;
   boolean loaded, registered;
   String locationRequest, pointRequest;
   final Handler pointHandler = new Handler(Looper.getMainLooper());
@@ -101,6 +102,7 @@ public class MainActivity extends ComponentActivity {
   public void onCreate(Bundle saved) {
     super.onCreate(saved);
     Alerts.channels(this);
+    account = new CloudAccount(this);
     FrameLayout root = new FrameLayout(this);
     root.setBackgroundColor(Color.rgb(23, 38, 31));
     web = new WebView(this);
@@ -231,6 +233,10 @@ public class MainActivity extends ComponentActivity {
   void handle(JSONObject req) throws Exception {
     String action = req.optString("action"), id = req.optString("id");
     switch (action) {
+      case "account":
+        account.show();
+        reply(id, true);
+        break;
       case "init":
         TripStore.init(this, req.getJSONObject("payload"));
         sendState();
@@ -451,6 +457,7 @@ public class MainActivity extends ComponentActivity {
   void sendState() {
     if (!loaded) return;
     JSONObject state = TripStore.state(this);
+    if (account != null && state != null) account.changed(state);
     if (state != null)
       evaluate("window.BoothyNative?.receiveState(" + JSONObject.quote(state.toString()) + ")");
     evaluate("window.BoothyNative?.receiveCapabilities(" + capabilities() + ")");
@@ -508,6 +515,7 @@ public class MainActivity extends ComponentActivity {
   @Override
   public void onDestroy() {
     finishPoint(false);
+    if (account != null) account.close();
     if (registered) unregisterReceiver(changes);
     if (web != null) web.destroy();
     super.onDestroy();

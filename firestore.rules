@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/backups/main {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function valid() {
+        return request.resource.data.keys().hasOnly(['schema', 'revision', 'data', 'updatedAt'])
+          && request.resource.data.schema == 1
+          && request.resource.data.revision is int
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 60000
+          && request.resource.data.updatedAt == request.time;
+      }
+      allow get, delete: if owner();
+      allow create: if owner() && valid() && request.resource.data.revision == 1;
+      allow update: if owner() && valid()
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

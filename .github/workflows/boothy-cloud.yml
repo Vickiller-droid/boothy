@@ -1,0 +1,35 @@
+name: Boothy Firebase account checks
+on:
+  push:
+    branches: [boothy-firebase-account]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firebase-account-verification-not-an-installer
+          path: |
+            android/app/build/reports/tests/
+            android/app/build/reports/lint-results-*.html
