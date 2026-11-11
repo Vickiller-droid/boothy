@@ -94,7 +94,7 @@ final class CloudAccount {
           .setPositiveButton("OK",null).show();return;
     }
     android.widget.LinearLayout content=new android.widget.LinearLayout(activity);
-    content.setOrientation(1);content.setPadding(32,20,32,16);
+    content.setOrientation(android.widget.LinearLayout.VERTICAL);content.setPadding(32,20,32,16);
     statusView=new TextView(activity);
     statusView.setText((uid().isEmpty()?"No account":auth.getCurrentUser().getEmail())+"\n"+status);
     content.addView(statusView);
