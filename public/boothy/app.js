@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 15657)
-Total output lines: 603
-
 (function () {
   'use strict';
   const footerVersion = document.querySelector('.app-footer span:last-child');
@@ -274,7 +271,17 @@ Total output lines: 603
       <div class="button-row">${button('notifications', window.BoothyNative?.available ? 'Check phone permissions' : notificationStatus === 'enabled' ? 'Turn phone alerts off' : 'Enable phone alerts', 'outline small', !window.BoothyNative?.available && (notificationStatus === 'unavailable' || notificationStatus === 'blocked') ? 'disabled' : '', 'bell')}${button('testAlert', 'Test alert', 'outline small', '', 'check')}${button('stopSound', 'Stop sound', 'outline small')}</div>
       ${window.BoothyNative?.available ? `<div class="native-readiness"><p class="small-copy">${window.BoothyNative.ready() ? 'Android reminders are enabled.' : 'Allow alarms and notifications so Boothy can remind you with the screen locked.'}</p>${button('nativePermissions', 'Set up phone reminders', 'outline full')}</div>` : ''}
       <p class="status-caption">${notificationStatus === 'enabled' ? 'Phone notifications are enabled.' : notificationStatus === 'blocked' ? 'Phone alerts are blocked. Enable notifications in phone or browser settings.' : notificationStatus === 'unavailable' ? 'Phone alerts are unavailable in this browser. On iPhone, open Boothy from a Home Screen app to check support.' : 'Phone alerts ask for permission only when you enable them.'} ${window.BoothyNative?.available ? "Android schedules these reminders. Reopen Boothy after restarting your phone or force-stopping the app." : "Keep this browser page open for timely alerts."}</p>
-      <div class="divider"></div><label class="checkbox-label"><input type="checkbox" data-voice ${window.BoothyVoice?.enabled() ? 'checked' : ''} ${window.BoothyVoice?.supported() ? '' : 'disabled'}><span>Speak my belongings reminder</span></label><p class="small-copy">${window.BoothyVoice?.supported() ? 'Uses your phone’s current audio output. Try it with your headphones.' : 'Voice i…657 tokens truncated…);
+      <div class="divider"></div><label class="checkbox-label"><input type="checkbox" data-voice ${window.BoothyVoice?.enabled() ? 'checked' : ''} ${window.BoothyVoice?.supported() ? '' : 'disabled'}><span>Speak my belongings reminder</span></label><p class="small-copy">${window.BoothyVoice?.supported() ? 'Uses your phone’s current audio output. Try it with your headphones.' : 'Voice isn’t available on this device.'}</p><div class="button-row">${button('testVoice', 'Preview voice', 'outline small', window.BoothyVoice?.supported() ? '' : 'disabled')}${button('stopVoice', 'Stop voice', 'outline small')}</div><p class="status-caption voice-status" role="status"></p>
+      ${window.BoothyNative?.available ? `<details class="form-details"><summary>Reminder diagnostics</summary>${button("nativeDiagnostics","Show recent checks","outline full")}<p class="status-caption native-diagnostics" role="status"></p></details>` : ""}
+      <details class="form-details notification-diagnostics"><summary>Test phone notifications</summary>
+      <p class="small-copy">${window.BoothyNative?.available ? "Schedule a test, then lock your screen. Android will trigger it in 20 seconds using your selected tone and vibration settings." : "Send a test in 20 seconds, then switch apps or lock your screen. Keep this tab open. Your phone controls the notification sound and banner."}</p>
+      <div class="button-row">${button('testPhoneLater', 'Test phone alert in 20 seconds', 'outline full', notificationStatus !== 'enabled' || phoneTestTimer !== null ? 'disabled' : '')}${button('cancelPhoneTest', 'Cancel test', 'outline small', phoneTestTimer === null ? 'hidden' : '')}</div>
+      <p class="status-caption phone-test-status" role="status" aria-live="polite">${escape(phoneTestStatus)}</p>
+      <details class="form-details"><summary>No banner? Check these settings</summary><p class="small-copy">1. In Chrome, open this site’s page information → Permissions → Notifications → Allow. Then enable phone alerts above.</p><p class="small-copy">2. In Android Settings → Apps → Chrome (or Boothy) → Notifications, allow notifications and choose an alerting category. Enable “Pop on screen” or “Floating notifications” if available. Names vary by phone.</p><p class="small-copy">3. Check Do Not Disturb. Pull down the notification tray: an alert may be there even without a banner.</p><p class="small-copy">${window.BoothyNative?.available ? "This test uses Android’s alarm system. Diagnostics show whether Android received the alarm and started playback; you still need to confirm that you heard it." : "This test uses the open page’s timer. A delayed or missing test means background delivery is not yet proven on your phone."}</p></details></details></section>`;
+  }
+  function dateLabel(iso) {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? 'Saved on this device' : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
   function parkingView() {
     const p = state.parking;

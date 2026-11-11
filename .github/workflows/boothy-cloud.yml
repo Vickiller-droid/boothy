@@ -17,6 +17,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - run: npm install --no-save firebase@12.6.0 @firebase/rules-unit-testing@5.0.0 firebase-tools@14.25.0
+      - run: npx firebase emulators:exec --only firestore --project demo-boothy "node --test tests/firebase-rules.test.cjs"
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
