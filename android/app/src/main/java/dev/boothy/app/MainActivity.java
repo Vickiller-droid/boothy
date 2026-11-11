@@ -247,6 +247,7 @@ public class MainActivity extends ComponentActivity {
             this,
             req.optJSONObject("options") == null ? new JSONObject() : req.optJSONObject("options"),
             req.optBoolean("voice"));
+        if (account != null && TripStore.state(this) != null) account.changed(TripStore.state(this));
         reply(id, true);
         break;
       case "command":
