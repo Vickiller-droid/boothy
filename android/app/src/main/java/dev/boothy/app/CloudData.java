@@ -5,6 +5,12 @@ import java.util.*;
 
 // An explicit allow-list: never serialize TripStore payloads or route/location data to Firebase.
 final class CloudData {
+  private static Set<String> keys(JSONObject object) {
+    Set<String> result=new HashSet<>();
+    Iterator<String> it=object.keys();
+    while(it.hasNext())result.add(it.next());
+    return result;
+  }
   static JSONObject export(JSONObject payload, JSONArray history) {
     JSONObject out = new JSONObject(), config = TripEngine.obj(TripEngine.obj(payload, "state"), "config");
     JSONArray items = config.optJSONArray("items"), safeItems = new JSONArray();
@@ -24,7 +30,7 @@ final class CloudData {
     return out;
   }
   static void validate(JSONObject data) throws JSONException {
-    if (!data.keySet().equals(Set.of("items","options","voice","history"))
+    if (!keys(data).equals(Set.of("items","options","voice","history"))
         || data.toString().length()>60000 || !(data.get("voice") instanceof Boolean))
       throw new JSONException("Invalid backup");
     JSONArray items=data.getJSONArray("items"), history=data.getJSONArray("history");
@@ -33,7 +39,7 @@ final class CloudData {
       if(!(items.get(i) instanceof String) || items.getString(i).length()>80)
         throw new JSONException("Invalid item");
     JSONObject options=data.getJSONObject("options");
-    if(!options.keySet().equals(Set.of("sound","vibration","notifications","tone")))
+    if(!keys(options).equals(Set.of("sound","vibration","notifications","tone")))
       throw new JSONException("Invalid preferences");
     for(String key:List.of("sound","vibration","notifications"))
       if(!(options.get(key) instanceof Boolean))throw new JSONException("Invalid preference");
@@ -41,7 +47,7 @@ final class CloudData {
       throw new JSONException("Invalid tone");
     for(int i=0;i<history.length();i++){
       JSONObject row=history.getJSONObject(i);
-      if(!row.keySet().equals(Set.of("id","endedAt","itemCount"))
+      if(!keys(row).equals(Set.of("id","endedAt","itemCount"))
           || row.getString("id").length()>100 || row.getLong("endedAt")<0
           || row.getInt("itemCount")<0 || row.getInt("itemCount")>30)
         throw new JSONException("Invalid trip summary");
