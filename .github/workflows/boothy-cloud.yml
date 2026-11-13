@@ -28,6 +28,7 @@ jobs:
           gradle-version: '8.13'
       - run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
         working-directory: android
+      - run: python3 scripts/verify-boothy-apk.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
