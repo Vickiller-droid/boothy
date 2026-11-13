@@ -340,6 +340,9 @@ public class MainActivity extends ComponentActivity {
                 .putExtra("kind", "test"));
         reply(id, true);
         break;
+      case "accountSummary":
+        evaluate("window.BoothyNative?.receive(" + JSONObject.quote(id) + "," + account.summary().toString() + ")");
+        break;
       case "diagnostics":
         evaluate(
             "window.BoothyNative?.receive("

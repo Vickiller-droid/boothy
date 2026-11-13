@@ -70,7 +70,7 @@ final class CloudAccount {
     try{return new JSONArray(prefs.getString("history","[]"));}catch(Exception e){return new JSONArray();}
   }
   private JSONObject export(){return CloudData.export(TripStore.read(activity),history());}
-  private void message(String value){status=value;if(statusView!=null)statusView.setText(value);}
+  private void message(String value){status=value;if(statusView!=null)statusView.setText(value);activity.evaluate("document.dispatchEvent(new Event('boothyaccountchanged'))");}
   private boolean current(String owner,int g){return !closing && g==generation && owner.equals(uid());}
 
   // Only continue an already confirmed account session; never attach another account's device copy.
@@ -80,6 +80,14 @@ final class CloudAccount {
       message(prefs.getLong("syncedAt",0)>0 ? "Last synced: "+android.text.format.DateFormat.format("dd MMM, HH:mm",prefs.getLong("syncedAt",0)) : "Never backed up");
       schedule();
     }
+  }
+  JSONObject summary(){
+    JSONObject out=new JSONObject();
+    TripEngine.put(out,"signedIn",!uid().isEmpty());
+    TripEngine.put(out,"name",auth!=null&&auth.getCurrentUser()!=null?auth.getCurrentUser().getDisplayName():"");
+    TripEngine.put(out,"status",auth==null?"Google sign-in is not connected in this build.":status);
+    TripEngine.put(out,"history",history());
+    return out;
   }
   void show(){
     if(activity.isFinishing() || closing)return;
