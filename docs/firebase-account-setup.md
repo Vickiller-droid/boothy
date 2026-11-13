@@ -41,3 +41,21 @@ https://firebase.google.com/docs/auth/android/google-signin
 https://firebase.google.com/docs/android/setup
 https://firebase.google.com/docs/firestore/security/rules-conditions
 https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation
+
+## Connected installer gate (13 November 2026)
+
+The signed-release job on this feature branch now also requires the repository Actions secret `BOOTHY_FIREBASE_CONFIG_JSON`, containing the updated Android config. It writes the file only for the build and removes it afterward. It verifies the APK signature, retained owner SHA-256, Firebase project/package, required config fields, Google web OAuth client and Android OAuth registration for the actual APK signer's SHA-1 before uploading an installer. No config or private signing material is printed or committed.
+
+This is build preparation, not a completed phone acceptance. The original 0.2.4 APK uses the Android Debug certificate with SHA-1 `1C:42:E4:D5:8E:EA:D2:BF:7B:A2:CA:29:62:E6:61:A2:0B:9D:ED:BE`. Its private key was not found in the available workspace or repository. The current repository workflows do not preserve the pilot debug key. Repository secret availability could not be inspected through the connector. Do not claim the key is irretrievably lost, and do not generate a replacement while promising it can update the pilot.
+
+If the original build computer or retained key can be found, compare its public certificate with the pilot. Do not send private keys or passwords through chat. If it cannot be recovered, agree on a data-preserving transition before any installation. The existing pilot has no account backup, so the new cloud feature alone cannot retrieve its local data.
+
+Phone acceptance order:
+1. Record existing items, preferences and history; keep the pilot installed.
+2. Verify compatible signing and install the connected build over it. Stop on incompatibility; do not uninstall.
+3. Check retained local data, then Google sign-in and account setup.
+4. Back up; confirm server acknowledgement. Sign out, sign back in and explicitly restore; compare supported data.
+5. Install a higher-version build signed with the same retained key and check data again.
+6. Check locked-screen/background warning, voice over speaker/headphones, snooze and completion cancellation.
+
+Dashboards and the approved UI concept remain subsequent work. No phone tests, real Google sign-in, backup roundtrip or update preservation have been verified by this change.
