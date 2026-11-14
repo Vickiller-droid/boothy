@@ -1,6 +1,9 @@
 plugins { id 'com.android.application' }
+// Keep the installed pilot untouched while validating the connected redesign.
+def parallelPreview = System.getenv('BOOTHY_PARALLEL_PREVIEW') == 'true'
+def boothyApplicationId = parallelPreview ? 'dev.boothy.preview' : 'dev.boothy.app'
 def firebaseConfig = file('google-services.json').exists() ? new groovy.json.JsonSlurper().parse(file('google-services.json')) : [:]
-def firebaseClient = firebaseConfig.client?.find { it.client_info?.android_client_info?.package_name == 'dev.boothy.app' }
+def firebaseClient = firebaseConfig.client?.find { it.client_info?.android_client_info?.package_name == boothyApplicationId }
 def cloudFields = [
     FIREBASE_APP_ID: firebaseClient?.client_info?.mobilesdk_app_id,
     FIREBASE_API_KEY: firebaseClient?.api_key?.getAt(0)?.current_key,
@@ -11,12 +14,13 @@ android {
     namespace 'dev.boothy.app'
     compileSdk 36
     defaultConfig {
-        applicationId 'dev.boothy.app'
+        applicationId boothyApplicationId
+        manifestPlaceholders = [boothyLabel: parallelPreview ? 'Boothy Preview' : 'Boothy Pilot']
         cloudFields.each { name, value -> buildConfigField 'String', name, '"' + (value ?: '').replace('\\','\\\\').replace('"','\\"') + '"' }
         minSdk 26
         targetSdk 36
-        versionCode 7
-        versionName '0.3.0-account-preview'
+        versionCode parallelPreview ? 8 : 7
+        versionName parallelPreview ? '0.3.0-parallel-preview' : '0.3.0-account-preview'
         buildConfigField 'String', 'MAPS_KEY', '"' + (System.getenv('BOOTHY_GOOGLE_MAPS_ANDROID_KEY') ?: '').replace('\\','\\\\').replace('"','\\"') + '"'
     }
     signingConfigs {
