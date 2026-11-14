@@ -8,6 +8,10 @@ on:
         description: Build an owner-signed early-access installer (requires configured signing secrets)
         type: boolean
         default: false
+      parallel_preview:
+        description: Install Boothy Preview alongside the pilot (separate Firebase registration and preview secrets)
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -63,16 +67,19 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.signed_release
     needs: verify
     runs-on: ubuntu-latest
+    env:
+      BOOTHY_PARALLEL_PREVIEW: ${{ inputs.parallel_preview && 'true' || 'false' }}
+      BOOTHY_EXPECTED_PACKAGE: ${{ inputs.parallel_preview && 'dev.boothy.preview' || 'dev.boothy.app' }}
     steps:
       - uses: actions/checkout@v4
       - name: Check owner signing configuration
         env:
-          KEYSTORE: ${{ secrets.BOOTHY_SIGNING_KEYSTORE_BASE64 }}
-          PASSWORD: ${{ secrets.BOOTHY_SIGNING_STORE_PASSWORD }}
-          CERTIFICATE: ${{ secrets.BOOTHY_SIGNING_CERT_SHA256 }}
-          FIREBASE_CONFIG: ${{ secrets.BOOTHY_FIREBASE_CONFIG_JSON }}
+          KEYSTORE: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_SIGNING_KEYSTORE_BASE64' || 'BOOTHY_SIGNING_KEYSTORE_BASE64'] }}
+          PASSWORD: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
+          CERTIFICATE: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_SIGNING_CERT_SHA256' || 'BOOTHY_SIGNING_CERT_SHA256'] }}
+          FIREBASE_CONFIG: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_FIREBASE_CONFIG_JSON' || 'BOOTHY_FIREBASE_CONFIG_JSON'] }}
         run: |
-          test -n "$KEYSTORE" && test -n "$PASSWORD" && test -n "$CERTIFICATE" && test -n "$FIREBASE_CONFIG" || { echo 'Configure owner signing secrets and BOOTHY_FIREBASE_CONFIG_JSON described in docs/boothy-release-signing.md. No installer was created.'; exit 1; }
+          test -n "$KEYSTORE" && test -n "$PASSWORD" && test -n "$CERTIFICATE" && test -n "$FIREBASE_CONFIG" || { echo 'Configure the matching owner signing and Firebase secrets; see docs/boothy-phone-preview.md for parallel preview. No installer was created.'; exit 1; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -86,13 +93,13 @@ jobs:
           gradle-version: '8.13'
       - name: Build and verify Firebase-connected owner-signed installer
         env:
-          BOOTHY_SIGNING_KEYSTORE_BASE64: ${{ secrets.BOOTHY_SIGNING_KEYSTORE_BASE64 }}
+          BOOTHY_SIGNING_KEYSTORE_BASE64: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_SIGNING_KEYSTORE_BASE64' || 'BOOTHY_SIGNING_KEYSTORE_BASE64'] }}
           BOOTHY_SIGNING_STORE_FILE: ${{ runner.temp }}/boothy-owner.p12
-          BOOTHY_SIGNING_STORE_PASSWORD: ${{ secrets.BOOTHY_SIGNING_STORE_PASSWORD }}
+          BOOTHY_SIGNING_STORE_PASSWORD: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
           BOOTHY_SIGNING_KEY_ALIAS: boothy
-          BOOTHY_SIGNING_KEY_PASSWORD: ${{ secrets.BOOTHY_SIGNING_STORE_PASSWORD }}
-          EXPECTED_CERT: ${{ secrets.BOOTHY_SIGNING_CERT_SHA256 }}
-          BOOTHY_FIREBASE_CONFIG_JSON: ${{ secrets.BOOTHY_FIREBASE_CONFIG_JSON }}
+          BOOTHY_SIGNING_KEY_PASSWORD: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
+          EXPECTED_CERT: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_SIGNING_CERT_SHA256' || 'BOOTHY_SIGNING_CERT_SHA256'] }}
+          BOOTHY_FIREBASE_CONFIG_JSON: ${{ secrets[inputs.parallel_preview && 'BOOTHY_PREVIEW_FIREBASE_CONFIG_JSON' || 'BOOTHY_FIREBASE_CONFIG_JSON'] }}
         run: |
           umask 077
           printf '%s' "$BOOTHY_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$BOOTHY_SIGNING_STORE_FILE"
@@ -102,9 +109,14 @@ jobs:
           python3 scripts/verify-boothy-apk.py android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/boothy-cert.txt"
           python3 scripts/verify-boothy-certificate.py "$RUNNER_TEMP/boothy-cert.txt"
-          python3 scripts/verify-boothy-firebase.py android/app/google-services.json "$RUNNER_TEMP/boothy-cert.txt"
-          cp android/app/build/outputs/apk/release/app-release.apk Boothy-0.3.0-Account-Preview.apk
+          python3 scripts/verify-boothy-identity.py android/app/build/outputs/apk/release/app-release.apk "$BOOTHY_EXPECTED_PACKAGE" --release
+          python3 scripts/verify-boothy-firebase.py android/app/google-services.json "$RUNNER_TEMP/boothy-cert.txt" "$BOOTHY_EXPECTED_PACKAGE"
+          if [ "$BOOTHY_PARALLEL_PREVIEW" = true ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk Boothy-0.3.0-Parallel-Preview.apk
+          else
+            cp android/app/build/outputs/apk/release/app-release.apk Boothy-0.3.0-Account-Preview.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Boothy-0.3.0-FIREBASE-OWNER-SIGNED-APK
-          path: Boothy-0.3.0-Account-Preview.apk
+          name: Boothy-0.3.0-${{ inputs.parallel_preview && 'PARALLEL-PREVIEW' || 'ACCOUNT' }}-OWNER-SIGNED-APK
+          path: Boothy-0.3.0-*.apk
