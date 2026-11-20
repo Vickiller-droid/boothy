@@ -12,7 +12,7 @@ function harness(initial,account=null){
  const document={querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>[],addEventListener:(n,f)=>listeners[n]=f,createElement:node,body:{append:n=>nodes.set('#'+n.id,n)}};
  const prefs={sound:false,vibration:false};let voice=false;
  const window={BoothyFeedback:F,BoothyModel:M,BoothyNative:{available:true,summary:async()=>account,accountAction:async command=>{commands.push(command);return true;},restore:()=>JSON.stringify(initial),ready:()=>true,ownsAlerts:()=>true,tick(){},command:(a,d)=>{commands.push(a);return Promise.resolve(true);},sync:()=>Promise.resolve(true)},BoothyDevice:{options:()=>prefs,status:()=> 'enabled',setOption:(n,v)=>prefs[n]=v,confirmItem:()=>calls.ticks++,stopSound:()=>calls.stops++,unlockAudio(){}},BoothyVoice:{enabled:()=>voice,setEnabled:v=>voice=v,stop(){}},addEventListener(){},scrollTo(){}};
- vm.runInNewContext(fs.readFileSync('public/boothy/app.js','utf8'),{window,document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{hash:'#ride'},history:{replaceState(){}},setInterval(){},setTimeout(){},clearTimeout(){},Date,console});
+ vm.runInNewContext(fs.readFileSync('public/boothy/app.js','utf8'),{window,document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{hash:'#ride'},history:{replaceState(){}},setInterval(){},setTimeout(){},clearTimeout(){},Date,URL,console});
  return {nodes,listeners,commands,calls,prefs,navigate:async tab=>listeners.click({target:{closest:s=>s==='[data-tab]'?{dataset:{tab}}:null}}),setAccount:value=>{account=value;listeners.boothyaccountchanged();},feedback:async values=>listeners.submit({preventDefault(){},target:{closest:()=>({dataset:{form:'feedback'},reportValidity:()=>true,elements:{namedItem:n=>({value:values[n]||''})}})}}),click:async (action,data={})=>listeners.click({target:{closest:s=>s==='[data-action]'?{dataset:{action,...data}}:null}}),state:s=>listeners.boothynativestate({detail:JSON.stringify(s)}),submit:async()=>listeners.submit({preventDefault(){},target:{closest:()=>({dataset:{form:'setupItems'},reportValidity:()=>true,elements:{namedItem:()=>({value:'Phone, Bag'})}})}})};
 }
 test('first real trip requires explicit audio review, visual-only is a deliberate choice',async()=>{
@@ -127,4 +127,12 @@ test('unreleased live map entry points stay hidden throughout trip setup and tra
  await h.submit();assert.doesNotMatch(h.nodes.get('#view').innerHTML,/data-action="openTripMap"/);
  h.state(M.transition(s,'depart',{nowMs:Date.now()}));
  assert.doesNotMatch(h.nodes.get('#view').innerHTML,/Open live map|data-action="openTripMap"/);
+});
+
+
+test('Google account photo appears with initials underneath as a loading fallback',async()=>{
+ const h=harness(M.initial(),{configured:true,signedIn:true,attached:true,name:'Victor Alabi',photoUrl:'https://lh3.googleusercontent.com/avatar',history:[]});
+ await new Promise(setImmediate);
+ const html=h.nodes.get('#sidebar-profile').innerHTML;
+ assert.match(html,/>VA<\/span>/);assert.match(html,/src="https:\/\/lh3.googleusercontent.com\/avatar"/);
 });

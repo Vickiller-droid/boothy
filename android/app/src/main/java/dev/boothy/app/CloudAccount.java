@@ -169,6 +169,7 @@ final class CloudAccount {
       DocumentSnapshot snapshot=task.getResult();
       if(!snapshot.exists()){
         if(confirmRestore){message("No cloud backup found.");return;}
+        message("No cloud backup yet. Choose whether to save this phone’s copy.");
         new AlertDialog.Builder(activity).setTitle("Start backing up?")
             .setMessage("Save this phone’s belongings and preferences to this Google account? You can continue without an account.")
             .setNegativeButton("Not now",(d,w)->signOut())
@@ -182,6 +183,7 @@ final class CloudAccount {
         String raw=snapshot.getString("data");
         JSONObject data=new JSONObject(raw);CloudData.validate(data);
         long revision=((Number)snapshot.get("revision")).longValue();
+        message("Cloud copy found. Restore it only if you want to replace this phone’s preferences.");
         new AlertDialog.Builder(activity).setTitle("Restore your saved data?")
             .setMessage("This replaces this phone’s belongings list and sound/voice preferences with your account copy. It does not restore active reminders or locations.")
             .setNegativeButton("Keep both unchanged",null)
