@@ -3,7 +3,6 @@ package dev.boothy.app;
 import android.app.AlertDialog;
 import android.content.*;
 import android.os.*;
-import android.widget.*;
 import androidx.credentials.*;
 import androidx.credentials.exceptions.*;
 import com.google.android.libraries.identity.googleid.*;
@@ -26,7 +25,6 @@ final class CloudAccount {
   private String queued="";
   private long retryAfter;
   private Runnable scheduled;
-  private TextView statusView;
   private final FirebaseAuth.AuthStateListener authListener = ignored -> recover();
   private final android.content.BroadcastReceiver reconnect = new android.content.BroadcastReceiver(){
     public void onReceive(Context c, Intent i){ if(!busy) {retryAfter=0;schedule();} }
@@ -70,7 +68,7 @@ final class CloudAccount {
     try{return new JSONArray(prefs.getString("history","[]"));}catch(Exception e){return new JSONArray();}
   }
   private JSONObject export(){return CloudData.export(TripStore.read(activity),history());}
-  private void message(String value){status=value;if(statusView!=null)statusView.setText(value);activity.evaluate("document.dispatchEvent(new Event('boothyaccountchanged'))");}
+  private void message(String value){status=value;activity.evaluate("document.dispatchEvent(new Event('boothyaccountchanged'))");}
   private boolean current(String owner,int g){return !closing && g==generation && owner.equals(uid());}
 
   // Only continue an already confirmed account session; never attach another account's device copy.
@@ -86,59 +84,46 @@ final class CloudAccount {
     TripEngine.put(out,"signedIn",!uid().isEmpty());
     TripEngine.put(out,"name",auth!=null&&auth.getCurrentUser()!=null?auth.getCurrentUser().getDisplayName():"");
     TripEngine.put(out,"status",auth==null?"Google sign-in is not connected in this build.":status);
+    FirebaseUser user=auth==null?null:auth.getCurrentUser();
+    TripEngine.put(out,"email",user==null?"":user.getEmail());
+    TripEngine.put(out,"photoUrl",user==null||user.getPhotoUrl()==null?"":user.getPhotoUrl().toString());
+    TripEngine.put(out,"configured",auth!=null);
+    TripEngine.put(out,"attached",attached());
+    TripEngine.put(out,"busy",busy);
+    TripEngine.put(out,"activeTrip",active());
+    TripEngine.put(out,"syncedAt",attached()?prefs.getLong("syncedAt",0):0);
     TripEngine.put(out,"history",history());
     return out;
   }
   void show(){
     if(activity.isFinishing() || closing)return;
-    if(auth==null){
-      new AlertDialog.Builder(activity).setTitle("Account backup")
-          .setMessage("Google sign-in is not connected in this build. Your reminders still work on this phone.")
-          .setPositiveButton("Close",null).show();return;
-    }
-    if(active()){
-      new AlertDialog.Builder(activity).setTitle("Finish your trip first")
-          .setMessage("Account changes are available after your current trip. Reminders keep running.")
-          .setPositiveButton("OK",null).show();return;
-    }
-    android.widget.LinearLayout content=new android.widget.LinearLayout(activity);
-    content.setOrientation(android.widget.LinearLayout.VERTICAL);content.setPadding(32,20,32,16);
-    statusView=new TextView(activity);
-    statusView.setText((uid().isEmpty()?"No account":auth.getCurrentUser().getEmail())+"\n"+status);
-    content.addView(statusView);
-    TextView detail=new TextView(activity);
-    detail.setText("Back up your belongings list, sound and voice choices, and completed-trip counts. Exact locations and active trips stay on this phone.");
-    content.addView(detail);
-    if(uid().isEmpty())add(content,"Sign in with Google",this::signIn);
-    else {
-      if(!attached())add(content,"Choose what to keep",this::choose);
-      else {
-        add(content,"Back up now",()->save(true));
-        add(content,"Restore cloud copy",()->load(true));
-        add(content,"Saved trip summaries",()->new AlertDialog.Builder(activity).setTitle("Completed trips")
-            .setMessage(historyText()).setPositiveButton("Close",null).show());
-        add(content,"Delete cloud backup",()->new AlertDialog.Builder(activity)
-            .setTitle("Delete your cloud backup?").setMessage("This removes the server copy. This phone's copy stays. Backups will pause until you reconnect this account.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Delete", (d,w)->deleteBackup()).show());
-      }
-      add(content,"Sign out",this::signOut);
-    }
-    new AlertDialog.Builder(activity).setTitle("Account & backup").setView(content)
-        .setPositiveButton("Close",null).show();
+    activity.evaluate("location.hash='account';document.dispatchEvent(new Event('boothyaccountchanged'))");
   }
-  private String historyText(){
-    JSONArray h=history();StringBuilder out=new StringBuilder();
-    for(int i=0;i<h.length();i++){
-      JSONObject row=h.optJSONObject(i);if(row==null)continue;
-      out.append(android.text.format.DateFormat.format("dd MMM yyyy, HH:mm",row.optLong("endedAt")))
-          .append(" · ").append(row.optInt("itemCount")).append(" items\n");
+  boolean perform(String command){
+    if(closing||activity.isFinishing()||auth==null)return false;
+    if(!List.of("signIn","connect","backup","restore","delete","signOut").contains(command))return false;
+    if(active()){message("Finish your current trip before changing your account or backup.");return false;}
+    if(busy){message("Please wait for the current request.");return false;}
+    switch(command){
+      case "signIn": if(!uid().isEmpty())return false;signIn();return true;
+      case "connect": if(uid().isEmpty()||attached())return false;choose();return true;
+      case "backup": if(!attached())return false;save(true);return true;
+      case "restore": if(!attached())return false;load(true);return true;
+      case "delete":
+      case "signOut":
+        if(uid().isEmpty()||("delete".equals(command)&&!attached()))return false;
+        String owner=uid();int g=generation;
+        boolean deleting="delete".equals(command);
+        new AlertDialog.Builder(activity)
+            .setTitle(deleting?"Delete your cloud backup?":"Sign out of Boothy?")
+            .setMessage(deleting?"This removes the server copy. This phone's copy stays. Backups pause until you reconnect this account.":"Your cloud backup stays saved. This phone returns to its pre-account belongings and preferences.")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton(deleting?"Delete backup":"Sign out",(d,w)->{
+              if(!current(owner,g)||active()||busy)return;
+              if(deleting)deleteBackup();else signOut();
+            }).show();return true;
+      default:return false;
     }
-    return out.length()==0 ? "No completed trips saved yet." : out.toString();
-  }
-  private void add(android.widget.LinearLayout view,String text,Runnable action){
-    Button button=new Button(activity);button.setText(text);
-    button.setOnClickListener(v->{if(!busy)action.run();else message("Please wait for the current request.");});
-    view.addView(button);
   }
   private void signIn(){
     if(active()||busy)return;
@@ -302,6 +287,5 @@ final class CloudAccount {
     closing=true;generation++;
     handler.removeCallbacksAndMessages(null);
     if(auth!=null){auth.removeAuthStateListener(authListener);try{activity.unregisterReceiver(reconnect);}catch(Exception ignored){}}
-    statusView=null;
   }
 }

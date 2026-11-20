@@ -19,8 +19,8 @@ android {
         cloudFields.each { name, value -> buildConfigField 'String', name, '"' + (value ?: '').replace('\\','\\\\').replace('"','\\"') + '"' }
         minSdk 26
         targetSdk 36
-        versionCode parallelPreview ? 8 : 7
-        versionName parallelPreview ? '0.3.0-parallel-preview' : '0.3.0-account-preview'
+        versionCode parallelPreview ? 9 : 7
+        versionName parallelPreview ? '0.3.1-parallel-preview' : '0.3.0-account-preview'
         buildConfigField 'String', 'MAPS_KEY', '"' + (System.getenv('BOOTHY_GOOGLE_MAPS_ANDROID_KEY') ?: '').replace('\\','\\\\').replace('"','\\"') + '"'
     }
     signingConfigs {

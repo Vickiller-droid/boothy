@@ -42,6 +42,11 @@
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 8M3 4v6h6"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 13A9 9 0 0 1 11 3.5 9 9 0 1 0 20.5 13Z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a7 7 0 0 0-14 0v2 M12 3a4 4 0 1 0 0 8a4 4 0 0 0 0-8"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h11a4 4 0 0 0 1-8a7 7 0 0 0-13-1a4.5 4.5 0 0 0 1 9"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H4v16h5 M13 8l4 4-4 4 M8 12h13"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   </svg>
   <a class="skip-link" href="#main">Skip to trip</a>
   <header class="topbar">
@@ -58,10 +63,10 @@
       <button class="nav-item" data-tab="reminders"><svg><use href="#i-bell"/></svg>Settings</button>
       <button class="nav-item" data-tab="help"><svg><use href="#i-info"/></svg>Help & feedback</button>
     </nav>
-    <button class="nav-item" data-action="account" id="account-button">Account & backup</button>
+    <button class="nav-item" data-tab="account" id="account-button"><svg><use href="#i-user"/></svg>Account & backup</button>
     <fieldset class="appearance"><legend>Appearance</legend><div class="theme-options"><button data-theme-choice="light" aria-pressed="false">Light</button><button data-theme-choice="dark" aria-pressed="false">Dark</button><button data-theme-choice="system" aria-pressed="false">System</button></div></fieldset>
     <button class="nav-item" data-tab="feedback">Feedback</button>
-    <button class="nav-item" data-tab="welcome">About Boothy</button><p class="menu-footnote">A little reminder.<br>One less thing left behind.</p>
+    <button class="nav-item" data-tab="welcome">About Boothy</button><div id="sidebar-profile"></div><p class="menu-footnote">A little reminder.<br>One less thing left behind.</p>
   </dialog>
   <div class="workspace">
     <main id="main" tabindex="-1">

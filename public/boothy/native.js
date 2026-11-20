@@ -14,6 +14,7 @@
   }
   const api = {
     account: () => request('account'),
+    accountAction: command => request('accountAction', { command }),
     summary: () => request('accountSummary'),
     receiveCloudPreferences(options, voice) {
       for (const [key,value] of Object.entries(options || {})) window.BoothyDevice?.setOption(key,value);
