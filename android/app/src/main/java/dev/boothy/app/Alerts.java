@@ -6,7 +6,7 @@ import java.util.*;
 import org.json.*;
 
 public final class Alerts {
-  static final String CHANNEL = "boothy_reminders_v1", SERVICE_CHANNEL = "boothy_trip_v1";
+  static final String CHANNEL = "boothy_reminders_v1", SERVICE_CHANNEL = "boothy_trip_v1", TIMER_CHANNEL = "boothy_trip_timer_v1";
 
   static void channels(Context c) {
     NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -22,6 +22,13 @@ public final class Alerts {
             SERVICE_CHANNEL, "Trip services", NotificationManager.IMPORTANCE_LOW);
     t.setSound(null, null);
     nm.createNotificationChannel(t);
+    NotificationChannel timer =
+        new NotificationChannel(
+            TIMER_CHANNEL, "Active trip countdown", NotificationManager.IMPORTANCE_LOW);
+    timer.setDescription("Shows the time remaining until your estimated arrival");
+    timer.setSound(null, null);
+    timer.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+    nm.createNotificationChannel(timer);
   }
 
   static boolean allowed(Context c) {
@@ -98,7 +105,7 @@ public final class Alerts {
     if (ride.equals(prefs.getString("timerRideId", "")) && etaAt == prefs.getLong("timerEtaAt", 0))
       return;
     Notification notification =
-        new Notification.Builder(c, SERVICE_CHANNEL)
+        new Notification.Builder(c, TIMER_CHANNEL)
             .setSmallIcon(R.drawable.ic_boothy)
             .setContentTitle("Boothy · trip in progress")
             .setContentText("Time until your estimated arrival")
