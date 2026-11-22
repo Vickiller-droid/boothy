@@ -95,7 +95,10 @@ public final class Alerts {
       prefs.edit().remove("timerRideId").remove("timerEtaAt").apply();
       return;
     }
-    if (!allowed(c)) {
+    NotificationChannel timerChannel = nm.getNotificationChannel(TIMER_CHANNEL);
+    if (!nm.areNotificationsEnabled()
+        || timerChannel == null
+        || timerChannel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
       nm.cancel(TRIP_TIMER_ID);
       prefs.edit().remove("timerRideId").remove("timerEtaAt").apply();
       return;
