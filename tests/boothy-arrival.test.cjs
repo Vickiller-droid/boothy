@@ -32,11 +32,12 @@ test('restoring a previous active trip preserves its selected items and reminder
 
 test('completion voice can be announced again after an item is unchecked and recollected',()=>{
  let s=start('simulation');
- s=M.transition(s,'collect',{id:0});
- s=M.transition(s,'collect',{id:1});
+ for (const item of s.ride.items) s=M.transition(s,'collect',{id:item.id});
  assert.equal(s.ride.completionAnnounced,true);
+ assert.equal(s.ride.events.filter(e=>e.message==='All items collected').length,1);
  s=M.transition(s,'collect',{id:0});
  assert.equal(s.ride.completionAnnounced,false);
  s=M.transition(s,'collect',{id:0});
  assert.equal(s.ride.completionAnnounced,true);
+ assert.equal(s.ride.events.filter(e=>e.message==='All items collected').length,1);
 });
