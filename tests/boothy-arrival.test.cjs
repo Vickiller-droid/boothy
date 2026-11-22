@@ -29,3 +29,14 @@ test('restoring a previous active trip preserves its selected items and reminder
  let s=start('simulation'); s=M.transition(s,'collect',{id:0}); const restored=M.restore(JSON.stringify(s));
  assert.equal(restored.ride.items[0].checked,true); assert.equal(restored.ride.id,s.ride.id); assert.equal(restored.ride.clockMode,'simulation');
 });
+
+test('completion voice can be announced again after an item is unchecked and recollected',()=>{
+ let s=start('simulation');
+ s=M.transition(s,'collect',{id:0});
+ s=M.transition(s,'collect',{id:1});
+ assert.equal(s.ride.completionAnnounced,true);
+ s=M.transition(s,'collect',{id:0});
+ assert.equal(s.ride.completionAnnounced,false);
+ s=M.transition(s,'collect',{id:0});
+ assert.equal(s.ride.completionAnnounced,true);
+});
