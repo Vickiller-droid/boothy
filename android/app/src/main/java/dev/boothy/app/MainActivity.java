@@ -102,6 +102,7 @@ public class MainActivity extends ComponentActivity {
   public void onCreate(Bundle saved) {
     super.onCreate(saved);
     Alerts.channels(this);
+    Alerts.tripTimer(this, TripStore.state(this));
     account = new CloudAccount(this);
     FrameLayout root = new FrameLayout(this);
     root.setBackgroundColor(Color.rgb(23, 38, 31));
