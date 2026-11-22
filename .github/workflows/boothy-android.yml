@@ -1,7 +1,7 @@
 name: Boothy Android reliability
 on:
   push:
-    branches: [main, android-private-migration]
+    branches: [main, android-private-migration, boothy-preview-refinements]
   workflow_dispatch:
     inputs:
       signed_release:
