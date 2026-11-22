@@ -245,8 +245,10 @@ public final class TripEngine {
               put(r, "completionAnnounced", true); alerts.add("complete");
               log(r, "All items collected");
             }
-          } else if ("done".equals(obj(r, "preArrival").optString("status")) && active(r)) {
-            put(r, "preArrival", freshPre(obj(r, "preArrival").optInt("revision") + 1));
+          } else {
+            put(r, "completionAnnounced", false);
+            if ("done".equals(obj(r, "preArrival").optString("status")) && active(r))
+              put(r, "preArrival", freshPre(obj(r, "preArrival").optInt("revision") + 1));
           }
         }
         break;
