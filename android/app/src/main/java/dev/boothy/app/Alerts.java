@@ -76,6 +76,51 @@ public final class Alerts {
     return b.build();
   }
 
+  static final int TRIP_TIMER_ID = 13;
+
+  // Android's notification chronometer keeps the ETA countdown visible while Boothy is backgrounded.
+  static void tripTimer(Context c, JSONObject state) {
+    NotificationManager nm = c.getSystemService(NotificationManager.class);
+    JSONObject r = state == null ? new JSONObject() : TripEngine.obj(state, "ride");
+    SharedPreferences prefs = c.getSharedPreferences(TripStore.PREF, 0);
+    if (!TripEngine.active(r) || !r.has("etaAt")) {
+      nm.cancel(TRIP_TIMER_ID);
+      prefs.edit().remove("timerRideId").remove("timerEtaAt").apply();
+      return;
+    }
+    if (!allowed(c)) {
+      nm.cancel(TRIP_TIMER_ID);
+      prefs.edit().remove("timerRideId").remove("timerEtaAt").apply();
+      return;
+    }
+    String ride = r.optString("id");
+    long etaAt = r.optLong("etaAt");
+    if (ride.equals(prefs.getString("timerRideId", "")) && etaAt == prefs.getLong("timerEtaAt", 0))
+      return;
+    Notification notification =
+        new Notification.Builder(c, SERVICE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_boothy)
+            .setContentTitle("Boothy · trip in progress")
+            .setContentText("Time until your estimated arrival")
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setWhen(etaAt)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(open(c, "ride", ride))
+            .build();
+    try {
+      nm.notify(TRIP_TIMER_ID, notification);
+      prefs.edit().putString("timerRideId", ride).putLong("timerEtaAt", etaAt).apply();
+      TripStore.note(c, "Lock-screen trip countdown posted");
+    } catch (SecurityException e) {
+      TripStore.note(c, "Trip countdown notification permission denied");
+    }
+  }
+
   static void notice(Context c, String title, String body, String kind, String ride) {
     channels(c);
     if (!allowed(c)) {
