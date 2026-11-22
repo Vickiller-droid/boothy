@@ -264,8 +264,9 @@ public class TripEngineTest {
     assertFalse(pre(s).has("snoozeUntil"));
     assertFalse(tick(s,490).alerts().contains("before"));
     s=TripEngine.apply(s,"collect",data("id",0),NOW+500000).state();
+    assertFalse(r(s).optBoolean("completionAnnounced"));
     x=TripEngine.apply(s,"collect",data("id",0),NOW+501000);
-    assertFalse(x.alerts().contains("complete"));
+    assertTrue(x.alerts().contains("complete"));
   }
   @Test public void snoozeDoesNotMoveArrivalAndSuppressesEtaAudioUntilDue() throws Exception {
     JSONObject s=tick(ride(),590).state(); long eta=r(s).getLong("etaAt");
