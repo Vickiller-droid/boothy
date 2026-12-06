@@ -1,7 +1,7 @@
 name: Boothy Android reliability
 on:
   push:
-    branches: [main, android-private-migration, boothy-parallel-preview, boothy-preview-refinements-v2]
+    branches: [main, android-private-migration, boothy-parallel-preview, boothy-preview-refinements-v2, boothy-release-candidate]
   workflow_dispatch:
     inputs:
       signed_release:
@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       parallel_preview:
-        description: Install Boothy Preview alongside the pilot (separate Firebase registration and preview secrets)
+        description: Use the existing Preview package identity and owner signing key
         type: boolean
         default: true
 permissions:
@@ -68,13 +68,14 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     env:
-      BOOTHY_PARALLEL_PREVIEW: ${{ (github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'true' || 'false' }}
-      BOOTHY_EXPECTED_PACKAGE: ${{ (github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'dev.boothy.preview' || 'dev.boothy.app' }}
+      BOOTHY_PARALLEL_PREVIEW: ${{ (github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'true' || 'false' }}
+      BOOTHY_RELEASE_BUILD: ${{ (github.ref == 'refs/heads/boothy-release-candidate' && github.event_name == 'workflow_dispatch' && inputs.signed_release) && 'true' || 'false' }}
+      BOOTHY_EXPECTED_PACKAGE: ${{ (github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'dev.boothy.preview' || 'dev.boothy.app' }}
     steps:
       - uses: actions/checkout@v4
       - name: Check owner signing configuration
         env:
-          KEYSTORE: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_KEYSTORE_BASE64' || 'BOOTHY_SIGNING_KEYSTORE_BASE64'] }}
+          KEYSTORE: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_KEYSTORE_BASE64' || 'BOOTHY_SIGNING_KEYSTORE_BASE64'] }}
           PASSWORD: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
           CERTIFICATE: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_CERT_SHA256' || 'BOOTHY_SIGNING_CERT_SHA256'] }}
           FIREBASE_CONFIG: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_FIREBASE_CONFIG_JSON' || 'BOOTHY_FIREBASE_CONFIG_JSON'] }}
@@ -112,7 +113,7 @@ jobs:
           python3 scripts/verify-boothy-identity.py android/app/build/outputs/apk/release/app-release.apk "$BOOTHY_EXPECTED_PACKAGE" --release
           python3 scripts/verify-boothy-firebase.py android/app/google-services.json "$RUNNER_TEMP/boothy-cert.txt" "$BOOTHY_EXPECTED_PACKAGE"
           if [ "$BOOTHY_PARALLEL_PREVIEW" = true ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk Boothy-0.3.1-Parallel-Preview.apk
+            cp android/app/build/outputs/apk/release/app-release.apk Boothy-1.0.0.apk
           else
             cp android/app/build/outputs/apk/release/app-release.apk Boothy-0.3.0-Account-Preview.apk
           fi
