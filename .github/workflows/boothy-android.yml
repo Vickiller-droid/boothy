@@ -119,5 +119,5 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Boothy-${{ (github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && '0.3.1-PARALLEL-PREVIEW' || '0.3.0-ACCOUNT' }}-OWNER-SIGNED-APK
+          name: Boothy-${{ (github.ref == 'refs/heads/boothy-release-candidate' && github.event_name == 'workflow_dispatch' && inputs.signed_release) && '1.0.0' || ((github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && '0.3.1-PARALLEL-PREVIEW' || '0.3.0-ACCOUNT') }}-OWNER-SIGNED-APK
           path: Boothy-*.apk
