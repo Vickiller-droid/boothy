@@ -409,6 +409,7 @@
     $('#view').innerHTML = tab === 'welcome' ? welcomeView() : tab === 'account' ? accountView() : tab === 'history' ? historyView() : tab === 'reminders' ? remindersView() : tab === 'things' ? thingsView() : tab === 'help' ? helpView() : tab === 'feedback' ? feedbackView() : tab === 'parking' ? parkingView() : state.ride.stage === 'inTransit' ? transitView() : state.ride.stage === 'arrived' ? arrivalView() : readyView();
     renderProfile();
     $('#context-panel').innerHTML = context();
+    updateClockLabels();
     $('#storage-warning').hidden = storageOK;
     if (action && !focus?.closest('#belongings-popup')) document.querySelector(`[data-action="${action}"]${itemId !== undefined ? `[data-id="${itemId}"]` : ''}`)?.focus({ preventScroll: true });
   }
