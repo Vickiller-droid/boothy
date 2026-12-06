@@ -12,6 +12,8 @@ def verify(badging, package, release=False):
     if package not in identities:
         raise ValueError('Unknown Boothy app identity')
     label, minimum_version = identities[package]
+    if release and package == 'dev.boothy.preview':
+        label = 'Boothy'
     found = re.search(r"^package: name='([^']+)' versionCode='(\d+)'", badging, re.M)
     if not found or found[1] != package or int(found[2]) < minimum_version:
         raise ValueError('APK package or version does not match requested identity')
