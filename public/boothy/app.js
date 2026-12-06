@@ -126,6 +126,21 @@
     const countdown = $('#ride-countdown'); if (countdown) countdown.textContent = M.routeFresh(state.ride) ? clock(seconds) : '—:—';
     const eta = $('#ride-eta'); if (eta) eta.textContent = !M.routeFresh(state.ride) ? 'Live timing paused' : seconds > 0 ? `About ${Math.ceil(seconds / 60)} min to arrival` : 'Estimate reached';
     const alert = $('#arrival-countdown'); if (alert) alert.textContent = seconds > 0 ? `${clock(seconds)} to estimated arrival. Get your belongings ready.` : 'Your arrival estimate has passed. Keep your belongings ready.';
+    updateJourneyProgress(seconds);
+  }
+  function updateJourneyProgress(seconds = M.remainingSeconds(state.ride)) {
+    const path = $('#journey-route'), car = $('#journey-car');
+    if (!path || !car) return;
+    const r = state.ride;
+    if (r.clockMode === 'real' && !M.routeFresh(r)) return;
+    const total = Math.max(1, Number(r.duration || 1) * 60);
+    const progress = Math.max(0, Math.min(1, 1 - seconds / total));
+    const length = path.getTotalLength();
+    const point = path.getPointAtLength(length * progress);
+    const ahead = path.getPointAtLength(Math.min(length, length * progress + 0.5));
+    const angle = Math.atan2(ahead.y - point.y, ahead.x - point.x) * 180 / Math.PI;
+    car.setAttribute('transform', `translate(${point.x} ${point.y}) rotate(${angle})`);
+    car.setAttribute('aria-label', `Trip progress ${Math.round(progress * 100)} percent`);
   }
   function toast(message) {
     clearTimeout(toastTimer); $('#toast').textContent = message; $('#toast').hidden = false;
@@ -134,6 +149,7 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { storageOK = false; }
     $('#storage-warning').hidden = storageOK;
+    updateClockLabels();
     window.BoothyNative?.sync(state, window.BoothyDevice?.options(), window.BoothyVoice?.enabled());
   }
   function send(action, data) {
