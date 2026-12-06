@@ -21,6 +21,8 @@ rejects(cloud,c,cert,'dev.boothy.preview')
 rejects(cloud,config,cert,'unrelated.app')
 preview="package: name='dev.boothy.preview' versionCode='8' versionName='preview'\\napplication-label:'Boothy Preview'"
 identity(preview,'dev.boothy.preview',True)
+release_apk=preview.replace('Boothy Preview','Boothy')
+identity(release_apk,'dev.boothy.preview',True,True)
 rejects(identity,preview,'dev.boothy.app',True)
 rejects(identity,preview.replace('Boothy Preview','Boothy Pilot'),'dev.boothy.preview',True)
 rejects(identity,preview.replace("versionCode='8'","versionCode='7'"),'dev.boothy.preview',True)
