@@ -76,9 +76,9 @@ jobs:
       - name: Check owner signing configuration
         env:
           KEYSTORE: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_KEYSTORE_BASE64' || 'BOOTHY_SIGNING_KEYSTORE_BASE64'] }}
-          PASSWORD: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
-          CERTIFICATE: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_CERT_SHA256' || 'BOOTHY_SIGNING_CERT_SHA256'] }}
-          FIREBASE_CONFIG: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_FIREBASE_CONFIG_JSON' || 'BOOTHY_FIREBASE_CONFIG_JSON'] }}
+          PASSWORD: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
+          CERTIFICATE: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_CERT_SHA256' || 'BOOTHY_SIGNING_CERT_SHA256'] }}
+          FIREBASE_CONFIG: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_FIREBASE_CONFIG_JSON' || 'BOOTHY_FIREBASE_CONFIG_JSON'] }}
         run: |
           test -n "$KEYSTORE" && test -n "$PASSWORD" && test -n "$CERTIFICATE" && test -n "$FIREBASE_CONFIG" || { echo 'Configure the matching owner signing and Firebase secrets; see docs/boothy-phone-preview.md for parallel preview. No installer was created.'; exit 1; }
       - uses: actions/setup-java@v4
@@ -94,13 +94,13 @@ jobs:
           gradle-version: '8.13'
       - name: Build and verify Firebase-connected owner-signed installer
         env:
-          BOOTHY_SIGNING_KEYSTORE_BASE64: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_KEYSTORE_BASE64' || 'BOOTHY_SIGNING_KEYSTORE_BASE64'] }}
+          BOOTHY_SIGNING_KEYSTORE_BASE64: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_KEYSTORE_BASE64' || 'BOOTHY_SIGNING_KEYSTORE_BASE64'] }}
           BOOTHY_SIGNING_STORE_FILE: ${{ runner.temp }}/boothy-owner.p12
-          BOOTHY_SIGNING_STORE_PASSWORD: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
+          BOOTHY_SIGNING_STORE_PASSWORD: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
           BOOTHY_SIGNING_KEY_ALIAS: boothy
-          BOOTHY_SIGNING_KEY_PASSWORD: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
-          EXPECTED_CERT: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_CERT_SHA256' || 'BOOTHY_SIGNING_CERT_SHA256'] }}
-          BOOTHY_FIREBASE_CONFIG_JSON: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_FIREBASE_CONFIG_JSON' || 'BOOTHY_FIREBASE_CONFIG_JSON'] }}
+          BOOTHY_SIGNING_KEY_PASSWORD: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_STORE_PASSWORD' || 'BOOTHY_SIGNING_STORE_PASSWORD'] }}
+          EXPECTED_CERT: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_SIGNING_CERT_SHA256' || 'BOOTHY_SIGNING_CERT_SHA256'] }}
+          BOOTHY_FIREBASE_CONFIG_JSON: ${{ secrets[(github.ref == 'refs/heads/boothy-parallel-preview' || github.ref == 'refs/heads/boothy-release-candidate' || inputs.parallel_preview) && 'BOOTHY_PREVIEW_FIREBASE_CONFIG_JSON' || 'BOOTHY_FIREBASE_CONFIG_JSON'] }}
         run: |
           umask 077
           printf '%s' "$BOOTHY_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$BOOTHY_SIGNING_STORE_FILE"
