@@ -110,7 +110,7 @@ jobs:
           python3 scripts/verify-boothy-apk.py android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/boothy-cert.txt"
           python3 scripts/verify-boothy-certificate.py "$RUNNER_TEMP/boothy-cert.txt"
-          python3 scripts/verify-boothy-identity.py android/app/build/outputs/apk/release/app-release.apk "$BOOTHY_EXPECTED_PACKAGE" --release
+          python3 scripts/verify-boothy-identity.py android/app/build/outputs/apk/release/app-release.apk "$BOOTHY_EXPECTED_PACKAGE" --release --release-branding
           python3 scripts/verify-boothy-firebase.py android/app/google-services.json "$RUNNER_TEMP/boothy-cert.txt" "$BOOTHY_EXPECTED_PACKAGE"
           if [ "$BOOTHY_PARALLEL_PREVIEW" = true ]; then
             cp android/app/build/outputs/apk/release/app-release.apk Boothy-1.0.0.apk
