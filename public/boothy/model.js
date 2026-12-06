@@ -193,9 +193,11 @@
         if (r.preArrival) r.preArrival.interacted = true;
         if (r.items.length && r.items.every(i => i.checked)) {
           r.preArrival.status = 'done'; delete r.preArrival.snoozeUntil;
-          if (!r.completionAnnounced) { r.completionAnnounced = true; event(s, 'All items collected'); }
-        } else if (r.preArrival.status === 'done' && r.stage === 'inTransit') {
-          r.preArrival = {status:'scheduled',revision:(r.preArrival.revision||0)+1};
+          if (!r.completionAnnounced) { r.completionAnnounced = true; if (!r.completionEventRecorded) { r.completionEventRecorded = true; event(s, 'All items collected'); } }
+        } else {
+          r.completionAnnounced = false;
+          if (r.preArrival.status === 'done' && r.stage === 'inTransit')
+            r.preArrival = {status:'scheduled',revision:(r.preArrival.revision||0)+1};
         }
         break;
       case 'ackEnd':

@@ -94,6 +94,7 @@ public final class TripStore {
           TripEngine.obj(result.state(), "ride").optString("id"));
     }
     Alarms.schedule(c, result.state());
+    Alerts.tripTimer(c, result.state());
     if (!result.alerts().isEmpty()) note(c, "Trip alert due: " + String.join(",", result.alerts()));
     if (!result.alerts().isEmpty()) Alerts.deliver(c, result.state(), result.alerts());
     MainActivity.publish(c);
