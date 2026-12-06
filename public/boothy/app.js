@@ -8,7 +8,7 @@
   try { state = M.restore(localStorage.getItem(KEY)); } catch { state = M.initial(); storageOK = false; }
   let tab = ['ride', 'things', 'reminders', 'parking', 'help', 'feedback', 'history', 'account', 'welcome'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'ride';
   let setupStep = 0, setupDraft = null;
-  let accountSummary = null, accountLoading = false;
+  let accountSummary = null, accountLoading = false, accountRefreshQueued = false;
   let phoneTestTimer = null, phoneTestStatus = '';
   let detectionTimer, toastTimer, parkingPrompt = false, capturingParking = false;
   const $ = selector => document.querySelector(selector);
@@ -194,19 +194,45 @@
     return `<div class="belonging-tiles">${choices.map(name=>`<button type="button" class="belonging-tile ${selected.includes(name)?'selected':''}" data-action="toggleSetupItem" data-name="${escape(name)}" aria-pressed="${selected.includes(name)}">${icon(belongingIcon(name))}<span>${escape(name)}</span><span class="tile-check" aria-hidden="true">${selected.includes(name)?'✓':''}</span></button>`).join('')}</div>${button('addSetupItem','Add item','outline full','','plus')}`;
   }
   async function refreshAccount() {
-    if (!window.BoothyNative?.summary || accountLoading) return;
+    if (!window.BoothyNative?.summary) return;
+    if(accountLoading){accountRefreshQueued=true;return;}
     accountLoading=true;
     try { const value=await window.BoothyNative.summary(); accountSummary=value && typeof value==='object' ? value : null; }
     catch { accountSummary=null; }
-    finally { accountLoading=false; if(['account','history'].includes(tab))render(); }
+    finally { accountLoading=false; renderProfile(); if(['account','history'].includes(tab))render(); if(accountRefreshQueued){accountRefreshQueued=false;refreshAccount();} }
   }
   function welcomeView() {
     return `<section class="welcome-screen"><span class="welcome-mark">b</span><div class="welcome-art" aria-hidden="true"><span class="art-bag">${icon('bag')}</span><span class="art-phone">${icon('phone')}</span><span class="art-keys">${icon('key')}</span></div><h2>Leave nothing<br>behind.</h2><p class="small-copy">A timely nudge to collect your things.<br>For every journey, big or small.</p><div class="welcome-actions">${window.BoothyNative?.available?button('manageAccount','Continue with Google','primary full'):''}${button('goRide',window.BoothyNative?.available?'Try without an account':'Get started','outline full')}</div><p class="status-caption">${window.BoothyNative?.available?'Sign-in is optional.':'Web reminders need Boothy to stay open.'}</p></section>`;
   }
-  function accountView() {
+  function avatar(a) {
+    const name=a?.signedIn?(a.name||a.email||'Your account'):'Guest';
+    const initials=name.trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toUpperCase();
+    let photo='';
+    try { const url=new URL(a?.photoUrl||''); if(url.protocol==='https:' && (url.hostname==='googleusercontent.com'||url.hostname.endsWith('.googleusercontent.com')))photo=url.href; } catch {}
+    return `<span class="profile-avatar" aria-hidden="true"><span>${escape(initials)}</span>${photo?`<img src="${escape(photo)}" alt="" referrerpolicy="no-referrer">`:''}</span>`;
+  }
+  function renderProfile() {
+    const node=$('#sidebar-profile');if(!node)return;
     const a=accountSummary;
-    if(!window.BoothyNative?.available)return `<section class="card card-pad account-screen"><span class="account-avatar">${icon('bag')}</span><h2>Your essentials,<br>wherever you go.</h2><p class="small-copy">Google sign-in and cloud backup are available in the connected Android build. This browser keeps its own local trip data.</p>${button('goRide','Back to your trip','primary full')}</section>`;
-    return `<section class="card card-pad account-screen"><span class="account-avatar">${icon('bag')}</span><h2>${escape(a?.signedIn?a.name||'Your Boothy':'Make yourself at home.')}</h2><p class="small-copy">${a?.signedIn?'Google account':'Sign in to back up your essentials.'}</p><div class="backup-status" role="status">${escape(a?.status || (accountLoading?'Checking your account…':'Open account controls to check your backup.'))}</div><p class="small-copy">Items, sound and voice preferences, and completed-trip summaries. Active trips and exact locations stay on this phone.</p>${button('manageAccount',a?.signedIn?'Manage backup & account':'Continue with Google','primary full')}<p class="status-caption">Restore, sign-out and deletion use confirmation dialogs.</p>${button('refreshAccount','Refresh status','outline full')}</section>`;
+    node.innerHTML=`<button class="sidebar-profile" data-tab="account">${avatar(a)}<span><strong>${escape(a?.signedIn?a.name||'Your account':'Make it yours')}</strong><small>${escape(a?.signedIn?a.email||'Google account':'Sign in & keep your essentials')}</small></span>${icon('chevron')}</button>`;
+  }
+  function accountView() {
+    const a=accountSummary, native=window.BoothyNative?.available;
+    const signed=Boolean(a?.signedIn), attached=Boolean(a?.attached), disabled=a?.busy||a?.activeTrip;
+    const locked=disabled?'disabled':'';
+    const action=(command,label,style='',name='')=>button('accountAction',label,style,`data-command="${command}" ${locked}`,name);
+    const status=a?.status||(accountLoading?'Checking your account…':'Account status unavailable. Try refreshing.');
+    return `<section class="account-page">
+      <div class="account-identity">${avatar(a)}<div><h2>${escape(signed?a.name||'Your account':'A place for your essentials.')}</h2><p>${escape(signed?a.email||'Google account':'Sign in once. Bring your things with you.')}</p></div></div>
+      <div class="card backup-card"><div class="backup-card-heading">${mini('cloud')}<div><h3>${signed?'Your cloud copy':'Keep a copy safe'}</h3><p>Belongings · preferences · completed trips</p></div></div>
+      <p class="account-status" role="status">${escape(native?status:'Cloud backup is available in the Android app. This browser keeps its own data.')}</p>
+      ${a?.activeTrip?`<p class="account-lock">Finish your current trip to use account controls. Your reminders are still running.</p>${button('goRide','Return to your trip','outline full')}`:''}
+      ${native&&a?.configured?(signed?(attached?action('backup',a.busy?'Working…':'Back up now','primary full','cloud'):action('connect','Connect this account','primary full','cloud')):action('signIn',a.busy?'Opening Google…':'Continue with Google','primary full','user')):''}
+      ${signed&&attached?`<div class="account-secondary">${action('restore','Restore cloud copy','outline','reset')}<button class="button outline" data-tab="history">${icon('clock')}Saved trips</button></div>`:''}
+      <p class="account-privacy">Active trips and exact locations stay on this phone.</p></div>
+      ${signed?`<div class="account-session"><div><strong>Using another account?</strong><p>Sign out, then choose a different Google account.</p></div>${action('signOut','Sign out','outline','logout')}</div>${attached?`<div class="account-danger"><p>Remove only the copy stored in your account.</p>${action('delete','Delete cloud backup','danger-link','trash')}</div>`:''}`:''}
+      <button class="account-refresh" data-action="refreshAccount">Refresh status</button>
+    </section>`;
   }
   function historyView() {
     const rows=accountSummary?.history;
@@ -220,7 +246,7 @@
     if (setupStep === 0) return `${setupProgress()}<section class="card card-pad setup-card"><form data-form="setupRoute">
       ${itemTiles()}<div class="setup-route-fields"><label class="field">Where are you going?<input name="destination" value="${escape(c.destination)}" placeholder="e.g. School or Masaka" required maxlength="100" autocomplete="off"></label>
       <label class="field">How many minutes away?<input name="duration" type="number" inputmode="numeric" min="3" max="999" value="${c.duration}" required><span class="field-note">We’ll warn you 3 minutes before arrival. On a 3-minute trip, the warning starts as you leave.</span></label>
-      ${demo ? '' : `<div class="map-entry">${button('openTripMap', c.destinationPoint ? 'Change destination pin' : 'Choose on map', 'outline full', '', 'pin')}<p class="field-note">${c.destinationPoint ? 'Destination pin selected.' : 'Optional GPS pin. This map does not calculate traffic or arrival time.'}</p></div>`}
+
       <details class="form-details"><summary>Starting point & parking (optional)</summary>
       <label class="field">Starting point<input name="origin" value="${escape(c.origin)}" maxlength="100" placeholder="Where you are now"></label>
       <label class="field">Travelling as<select name="transport"><option value="passenger" ${c.transport !== 'car' ? 'selected' : ''}>Passenger</option><option value="car" ${c.transport === 'car' ? 'selected' : ''}>Driver</option></select></label>
@@ -248,7 +274,7 @@
       <div class="timing-strip"><span>3-min warning</span><span>1-min snooze</span></div>
       ${button('openChecklist', checked === r.items.length ? 'Review my things' : 'Check my things', 'primary full', '', 'bag')}
       <div class="trip-secondary">${button('arrive', real ? 'I’ve arrived' : 'Preview arrival', 'outline full', '', 'pin')}</div>
-      ${real ? `<div class="trip-secondary">${button('openTripMap', 'Open live map', 'outline full', '', 'pin')}</div>` : ''}
+
       <details class="form-details"><summary>Taking longer? Change the time</summary><form data-form="eta"><label class="field">Minutes left<input name="minutes" type="number" inputmode="numeric" min="1" max="999" value="${Math.max(1, remaining)}" required></label><button type="submit" class="button outline full">Update time</button></form></details>
       ${real ? '' : `<div class="simulation-controls"><div class="button-row">${button('advance', 'Skip 1 minute', 'outline')}${remaining > 3 ? button('nearArrival', 'Preview arrival reminder', 'outline') : ''}</div></div>`}</section>
       <details class="form-details"><summary>Trip details</summary><p class="small-copy">${escape(r.origin)} → ${escape(r.destination)}</p>${eventLog()}${button('confirmCancel', 'Cancel this trip', 'text-button danger-action')}</details>`;
@@ -365,6 +391,7 @@
     document.querySelectorAll('.nav-item').forEach(el => { el.classList.toggle('active', el.dataset.tab === tab); if (el.dataset.tab === tab) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); });
     $('#notice-region').innerHTML = notices();
     $('#view').innerHTML = tab === 'welcome' ? welcomeView() : tab === 'account' ? accountView() : tab === 'history' ? historyView() : tab === 'reminders' ? remindersView() : tab === 'things' ? thingsView() : tab === 'help' ? helpView() : tab === 'feedback' ? feedbackView() : tab === 'parking' ? parkingView() : state.ride.stage === 'inTransit' ? transitView() : state.ride.stage === 'arrived' ? arrivalView() : readyView();
+    renderProfile();
     $('#context-panel').innerHTML = context();
     $('#storage-warning').hidden = storageOK;
     if (action && !focus?.closest('#belongings-popup')) document.querySelector(`[data-action="${action}"]${itemId !== undefined ? `[data-id="${itemId}"]` : ''}`)?.focus({ preventScroll: true });
@@ -400,7 +427,14 @@
       return;
     }
     if (a === 'account') { changeTab('account'); return; }
-    if (a === 'manageAccount') { await window.BoothyNative?.account(); refreshAccount(); return; }
+    if (a === 'manageAccount') { changeTab('account'); return; }
+    if (a === 'accountAction') {
+      const command=control.dataset.command;
+      if(!['signIn','connect','backup','restore','delete','signOut'].includes(command)||accountSummary?.busy||accountSummary?.activeTrip)return;
+      const ok=await window.BoothyNative?.accountAction?.(command);
+      if(ok===false)toast('Account action unavailable. Refresh and try again.');
+      refreshAccount();return;
+    }
     if (a === 'refreshAccount') { refreshAccount(); return; }
     if (a === 'toggleSetupItem') {
       const c=setupConfig(),name=control.dataset.name;
@@ -412,7 +446,7 @@
       d.innerHTML=`<h2>One more thing?</h2><form data-form="addSetupItem"><label class="field">Item name<input name="name" required maxlength="50" autocomplete="off" placeholder="e.g. Water bottle"></label><button class="button primary full" type="submit">Add item</button></form>${button('closeAddItem','Cancel','outline full')}`;d.showModal();return;
     }
     if (a === 'closeAddItem') { $('#add-item')?.close();return; }
-    if (a === 'openMenu') { window.BoothyTheme?.sync(); $('#app-menu').showModal(); return; }
+    if (a === 'openMenu') { window.BoothyTheme?.sync(); refreshAccount(); $('#app-menu').showModal(); return; }
     if (a === 'closeMenu') { $('#app-menu').close(); return; }
     if (a === 'nativeDiagnostics') { const entries=await window.BoothyNative?.diagnostics(); const out=$('.native-diagnostics'); if(out) out.textContent=Array.isArray(entries) ? entries.slice(0,12).map(e=>new Date(e.time).toLocaleTimeString()+' · '+e.event).join(' / ') : 'Could not load diagnostics.';return; }
     if (a === 'nativePermissions') { window.BoothyNative?.requestPermissions(); return; }
@@ -431,15 +465,7 @@
     }
     if (a === 'keepTrip') { $('#cancel-trip')?.close(); return; }
     if (a === 'cancelRide') { $('#cancel-trip')?.close(); closePopup(); setupDraft = null; setupStep = 0; send('cancelRide'); return; }
-    if (a === 'openTripMap') {
-      const active = state.ride.stage === 'inTransit' && state.ride.clockMode === 'real';
-      const c = active ? state.ride : setupConfig();
-      await window.BoothyLiveMap?.open({ point: c.destinationPoint, keepTracking: active, rideId: active ? state.ride.id : '', onRoute(result) { if (state.ride.id === result.rideId) send('updateRouteEta', result); }, onRouteStatus(status) { if (status !== 'live' && state.ride.stage === 'inTransit') send('pauseRoute'); }, onStopRoute() { if (state.ride.stage === 'inTransit' && state.ride.etaSource === 'route') send('pauseRoute'); }, onSelect(point, label) {
-        if (active && state.ride.stage === 'inTransit') send('setDestinationPoint', { point });
-        else { const draft = setupConfig(); draft.destinationPoint = point; if (label) draft.destination = label; if (!draft.destination.trim()) draft.destination = 'Pinned destination'; render(); }
-        toast(active ? 'Destination pin saved.' : 'Destination pin selected.');
-      } }); return;
-    }
+    if (a === 'openTripMap') return; // Hidden until live maps are ready for release.
     if (a === 'setupBack') { setupStep = 0; render(); return; }
     if (a === 'tryDemo') { setupDraft = { ...state.config, clockMode: 'simulation', destination: 'Demo destination', origin: 'Demo start', duration: 5, items: ['Phone', 'Bag'], transit: { ...state.config.transit, enabled: false } }; setupStep = 0; render(); return; }
     if (a === 'exitDemo') { setupDraft = null; setupStep = 0; render(); return; }
@@ -636,15 +662,16 @@
     if(state.ride.completionAnnounced&&!previous.completionAnnounced)toast('All items collected.');
     if(state.ride.preArrival?.snoozeUntil!==previous.preArrival?.snoozeUntil&&state.ride.preArrival?.snoozeUntil)toast('Reminder snoozed for 1 minute. Arrival estimate unchanged.');
   });
-  document.addEventListener('boothyaccountchanged',()=>{if(['account','history'].includes(tab))refreshAccount();});
+  document.addEventListener('boothyaccountchanged',refreshAccount);
   document.addEventListener('boothynativecapabilities',()=>{if(tab==='reminders')render();});
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncClock();if(['account','history'].includes(tab))refreshAccount(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncClock();refreshAccount(); } });
   window.addEventListener('storage', e => {
     if (!window.BoothyNative?.available && e.key === KEY && e.newValue) { state = M.restore(e.newValue); render(); syncClock(); }
   });
   window.addEventListener('hashchange', () => { if (openNotification()) return; const next = location.hash.slice(1); if (['ride', 'things', 'reminders', 'parking', 'help', 'feedback', 'history', 'account', 'welcome'].includes(next) && next !== tab) { tab = next; render(); } });
   window.BoothyBack=()=>{const dialog=document.querySelector('dialog[open]');if(!dialog)return false;if(dialog.id==='belongings-popup'){send('interactReminder');closePopup();}else dialog.close();return true;};
   window.BoothyTheme?.sync();
+  document.addEventListener('error',event=>{if(event.target?.matches?.('.profile-avatar img'))event.target.remove();},true);
   const accountButton = document.querySelector('#account-button');
   if (accountButton) accountButton.hidden = false;
   const nativeSaved = window.BoothyNative?.restore();
@@ -654,7 +681,7 @@
   if (state.ride.stage === 'detecting') send('depart');
   syncClock();
   openNotification();
-  if(['account','history'].includes(tab))refreshAccount();
+  refreshAccount();
   setInterval(syncClock, 1000);
 })();
 

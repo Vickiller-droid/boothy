@@ -233,6 +233,9 @@ public class MainActivity extends ComponentActivity {
   void handle(JSONObject req) throws Exception {
     String action = req.optString("action"), id = req.optString("id");
     switch (action) {
+      case "accountAction":
+        reply(id, account.perform(req.optString("command")));
+        break;
       case "account":
         account.show();
         reply(id, true);

@@ -15,5 +15,5 @@ with zipfile.ZipFile(apk) as z:
     assert "button('popupCheck', 'Check my things'" not in app
     assert 'buildVersion' in app
 report = {'apk': apk.name, 'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'verified_assets': files}
-Path('android/app/build/outputs/apk/debug/verification.json').write_text(json.dumps(report, indent=2))
+apk.with_name('verification.json').write_text(json.dumps(report, indent=2))
 print(json.dumps(report))
