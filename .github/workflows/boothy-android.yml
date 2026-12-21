@@ -70,8 +70,9 @@ jobs:
           KEYSTORE: ${{ secrets.BOOTHY_SIGNING_KEYSTORE_BASE64 }}
           PASSWORD: ${{ secrets.BOOTHY_SIGNING_STORE_PASSWORD }}
           CERTIFICATE: ${{ secrets.BOOTHY_SIGNING_CERT_SHA256 }}
+          FIREBASE_CONFIG: ${{ secrets.BOOTHY_FIREBASE_CONFIG_JSON }}
         run: |
-          test -n "$KEYSTORE" && test -n "$PASSWORD" && test -n "$CERTIFICATE" || { echo 'Configure the three owner signing secrets described in docs/boothy-release-signing.md. No installer was created.'; exit 1; }
+          test -n "$KEYSTORE" && test -n "$PASSWORD" && test -n "$CERTIFICATE" && test -n "$FIREBASE_CONFIG" || { echo 'Configure owner signing secrets and BOOTHY_FIREBASE_CONFIG_JSON described in docs/boothy-release-signing.md. No installer was created.'; exit 1; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -83,7 +84,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Build and verify owner-signed installer
+      - name: Build and verify Firebase-connected owner-signed installer
         env:
           BOOTHY_SIGNING_KEYSTORE_BASE64: ${{ secrets.BOOTHY_SIGNING_KEYSTORE_BASE64 }}
           BOOTHY_SIGNING_STORE_FILE: ${{ runner.temp }}/boothy-owner.p12
@@ -91,16 +92,19 @@ jobs:
           BOOTHY_SIGNING_KEY_ALIAS: boothy
           BOOTHY_SIGNING_KEY_PASSWORD: ${{ secrets.BOOTHY_SIGNING_STORE_PASSWORD }}
           EXPECTED_CERT: ${{ secrets.BOOTHY_SIGNING_CERT_SHA256 }}
+          BOOTHY_FIREBASE_CONFIG_JSON: ${{ secrets.BOOTHY_FIREBASE_CONFIG_JSON }}
         run: |
           umask 077
           printf '%s' "$BOOTHY_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$BOOTHY_SIGNING_STORE_FILE"
-          trap 'rm -f "$BOOTHY_SIGNING_STORE_FILE"' EXIT
+          trap 'rm -f "$BOOTHY_SIGNING_STORE_FILE" android/app/google-services.json' EXIT
+          printf '%s' "$BOOTHY_FIREBASE_CONFIG_JSON" > android/app/google-services.json
           gradle -p android :app:assembleRelease :app:lintRelease --no-daemon
           python3 scripts/verify-boothy-apk.py android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/boothy-cert.txt"
           python3 scripts/verify-boothy-certificate.py "$RUNNER_TEMP/boothy-cert.txt"
-          cp android/app/build/outputs/apk/release/app-release.apk Boothy-0.2.5-Early-Access.apk
+          python3 scripts/verify-boothy-firebase.py android/app/google-services.json "$RUNNER_TEMP/boothy-cert.txt"
+          cp android/app/build/outputs/apk/release/app-release.apk Boothy-0.3.0-Account-Preview.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Boothy-0.2.5-OWNER-SIGNED-APK
-          path: Boothy-0.2.5-Early-Access.apk
+          name: Boothy-0.3.0-FIREBASE-OWNER-SIGNED-APK
+          path: Boothy-0.3.0-Account-Preview.apk

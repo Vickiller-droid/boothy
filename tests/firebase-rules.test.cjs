@@ -1,0 +1,31 @@
+const {test,before,after}=require('node:test');
+const fs=require('node:fs');
+const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
+const {doc,getDoc,setDoc,deleteDoc,serverTimestamp}=require('firebase/firestore');
+let env;
+before(async()=>{
+  env=await initializeTestEnvironment({projectId:'demo-boothy',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
+});
+after(async()=>env?.cleanup());
+test('backups are isolated by UID and reject invalid revisions and payload types',async()=>{
+  const owner=env.authenticatedContext('alice').firestore();
+  const other=env.authenticatedContext('bob').firestore();
+  const guest=env.unauthenticatedContext().firestore();
+  const path='users/alice/backups/main';
+  const data={schema:1,revision:1,data:'{"items":[]}',updatedAt:serverTimestamp()};
+  await assertFails(setDoc(doc(guest,path),data));
+  await assertFails(setDoc(doc(other,path),data));
+  await assertSucceeds(setDoc(doc(owner,path),data));
+  await assertSucceeds(getDoc(doc(owner,path)));
+  await assertFails(getDoc(doc(other,path)));
+  await assertFails(getDoc(doc(guest,path)));
+  await assertFails(setDoc(doc(owner,path),data));
+  await assertFails(setDoc(doc(owner,path),{...data,revision:2,data:42}));
+  await assertFails(setDoc(doc(owner,path),{...data,revision:2,data:'x'.repeat(60001)}));
+  await assertFails(setDoc(doc(owner,path),{...data,revision:2,role:'admin'}));
+  await assertFails(setDoc(doc(owner,path),{...data,revision:2,updatedAt:0}));
+  await assertSucceeds(setDoc(doc(owner,path),{...data,revision:2}));
+  await assertFails(deleteDoc(doc(other,path)));
+  await assertSucceeds(deleteDoc(doc(owner,path)));
+  await assertFails(getDoc(doc(owner,'users/alice/private/secret')));
+});

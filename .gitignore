@@ -7,3 +7,9 @@ __pycache__/
 *.base64
 *.b64
 .env*
+
+# Firebase project-specific Android settings are supplied by the owner/build environment.
+android/app/google-services.json
+.firebase/
+firebase-debug.log
+firestore-debug.log

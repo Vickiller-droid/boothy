@@ -13,6 +13,13 @@
     });
   }
   const api = {
+    account: () => request('account'),
+    summary: () => request('accountSummary'),
+    receiveCloudPreferences(options, voice) {
+      for (const [key,value] of Object.entries(options || {})) window.BoothyDevice?.setOption(key,value);
+      window.BoothyVoice?.setEnabled(voice);
+      document.dispatchEvent(new Event('boothynativecapabilities'));
+    },
     available, capabilities: () => ({ ...caps }), ready: () => caps.alarms === true && caps.notifications === true,
     ownsAlerts: ride => available && ride?.clockMode === 'real' && ['inTransit','arrived'].includes(ride.stage),
     restore: () => lastState ? JSON.stringify(lastState) : null,

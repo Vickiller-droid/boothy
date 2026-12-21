@@ -6,8 +6,9 @@
   const M = window.BoothyModel;
   let storageOK = true, state;
   try { state = M.restore(localStorage.getItem(KEY)); } catch { state = M.initial(); storageOK = false; }
-  let tab = ['ride', 'things', 'reminders', 'parking', 'help', 'feedback'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'ride';
+  let tab = ['ride', 'things', 'reminders', 'parking', 'help', 'feedback', 'history', 'account', 'welcome'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'ride';
   let setupStep = 0, setupDraft = null;
+  let accountSummary = null, accountLoading = false;
   let phoneTestTimer = null, phoneTestStatus = '';
   let detectionTimer, toastTimer, parkingPrompt = false, capturingParking = false;
   const $ = selector => document.querySelector(selector);
@@ -122,7 +123,7 @@
   function updateClockLabels() {
     const snoozeLabel = $('#snooze-countdown'); if(snoozeLabel)snoozeLabel.textContent=clock(snoozeSeconds());
     const seconds = M.remainingSeconds(state.ride);
-    const countdown = $('#ride-countdown'); if (countdown) countdown.textContent = clock(seconds);
+    const countdown = $('#ride-countdown'); if (countdown) countdown.textContent = M.routeFresh(state.ride) ? clock(seconds) : '—:—';
     const eta = $('#ride-eta'); if (eta) eta.textContent = !M.routeFresh(state.ride) ? 'Live timing paused' : seconds > 0 ? `About ${Math.ceil(seconds / 60)} min to arrival` : 'Estimate reached';
     const alert = $('#arrival-countdown'); if (alert) alert.textContent = seconds > 0 ? `${clock(seconds)} to estimated arrival. Get your belongings ready.` : 'Your arrival estimate has passed. Keep your belongings ready.';
   }
@@ -170,6 +171,7 @@
   function changeTab(next) {
     $('#app-menu')?.close();
     tab = next; location.hash = next; render();
+    if(['account','history'].includes(next))refreshAccount();
     $('#main').focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -179,14 +181,44 @@
     return setupDraft;
   }
   function setupProgress() {
-    return `<ol class="setup-progress" aria-label="Trip setup"><li ${setupStep === 0 ? 'aria-current="step"' : ''}><span>1</span> Your trip</li><li ${setupStep === 1 ? 'aria-current="step"' : ''}><span>2</span> Your things</li></ol>`;
+    return `<ol class="setup-progress" aria-label="Trip setup"><li ${setupStep === 0 ? 'aria-current="step"' : ''}><span>1</span> Your things</li><li ${setupStep === 1 ? 'aria-current="step"' : ''}><span>2</span> Your reminder</li></ol>`;
+  }
+
+  function belongingIcon(name) {
+    const n=name.toLowerCase();
+    return /phone/.test(n) ? 'phone' : /ear|head/.test(n) ? 'earbuds' : /key/.test(n) ? 'key' : 'bag';
+  }
+  function itemTiles() {
+    const selected=setupConfig().items.map(x=>x.trim()).filter(Boolean);
+    const choices=[...new Set([...selected,'Bag','Phone','Earbuds','Keys'])].filter((n,i,a)=>a.findIndex(x=>x.toLowerCase()===n.toLowerCase())===i);
+    return `<div class="belonging-tiles">${choices.map(name=>`<button type="button" class="belonging-tile ${selected.includes(name)?'selected':''}" data-action="toggleSetupItem" data-name="${escape(name)}" aria-pressed="${selected.includes(name)}">${icon(belongingIcon(name))}<span>${escape(name)}</span><span class="tile-check" aria-hidden="true">${selected.includes(name)?'✓':''}</span></button>`).join('')}</div>${button('addSetupItem','Add item','outline full','','plus')}`;
+  }
+  async function refreshAccount() {
+    if (!window.BoothyNative?.summary || accountLoading) return;
+    accountLoading=true;
+    try { const value=await window.BoothyNative.summary(); accountSummary=value && typeof value==='object' ? value : null; }
+    catch { accountSummary=null; }
+    finally { accountLoading=false; if(['account','history'].includes(tab))render(); }
+  }
+  function welcomeView() {
+    return `<section class="welcome-screen"><span class="welcome-mark">b</span><div class="welcome-art" aria-hidden="true"><span class="art-bag">${icon('bag')}</span><span class="art-phone">${icon('phone')}</span><span class="art-keys">${icon('key')}</span></div><h2>Leave nothing<br>behind.</h2><p class="small-copy">A timely nudge to collect your things.<br>For every journey, big or small.</p><div class="welcome-actions">${window.BoothyNative?.available?button('manageAccount','Continue with Google','primary full'):''}${button('goRide',window.BoothyNative?.available?'Try without an account':'Get started','outline full')}</div><p class="status-caption">${window.BoothyNative?.available?'Sign-in is optional.':'Web reminders need Boothy to stay open.'}</p></section>`;
+  }
+  function accountView() {
+    const a=accountSummary;
+    if(!window.BoothyNative?.available)return `<section class="card card-pad account-screen"><span class="account-avatar">${icon('bag')}</span><h2>Your essentials,<br>wherever you go.</h2><p class="small-copy">Google sign-in and cloud backup are available in the connected Android build. This browser keeps its own local trip data.</p>${button('goRide','Back to your trip','primary full')}</section>`;
+    return `<section class="card card-pad account-screen"><span class="account-avatar">${icon('bag')}</span><h2>${escape(a?.signedIn?a.name||'Your Boothy':'Make yourself at home.')}</h2><p class="small-copy">${a?.signedIn?'Google account':'Sign in to back up your essentials.'}</p><div class="backup-status" role="status">${escape(a?.status || (accountLoading?'Checking your account…':'Open account controls to check your backup.'))}</div><p class="small-copy">Items, sound and voice preferences, and completed-trip summaries. Active trips and exact locations stay on this phone.</p>${button('manageAccount',a?.signedIn?'Manage backup & account':'Continue with Google','primary full')}<p class="status-caption">Restore, sign-out and deletion use confirmation dialogs.</p>${button('refreshAccount','Refresh status','outline full')}</section>`;
+  }
+  function historyView() {
+    const rows=accountSummary?.history;
+    if(!Array.isArray(rows))return `<section class="card card-pad empty-state">${mini('clock')}<h2>Your journeys,<br>remembered.</h2><p>${window.BoothyNative?.available?'Open the Android account controls to view saved trip summaries, or refresh below.':'Completed-trip summaries are available in the Android app. No sample trips are shown here.'}</p>${window.BoothyNative?.available?button('refreshAccount','Load trip summaries','outline full'):button('goRide','Back to your trip','primary full')}</section>`;
+    return `<p class="history-count">${rows.length} completed ${rows.length===1?'trip':'trips'}</p>${rows.length?rows.map(row=>`<article class="card card-pad history-card"><div class="card-top"><h2>${escape(dateLabel(row.endedAt))}</h2><span class="pill">Completed</span></div><p class="small-copy">${icon('check')} ${Number(row.itemCount)||0} items collected</p></article>`).join(''):'<section class="card empty-state"><h2>A fresh start.</h2><p>Your completed trips will appear here.</p></section>'}`;
   }
 
   function readyView() {
     const c = setupConfig(), demo = c.clockMode === 'simulation';
     if (state.ride.stage === 'detecting') return `<section class="card card-pad"><h2>Starting your demo…</h2>${button('cancelDetection', 'Cancel', 'outline full')}</section>`;
     if (setupStep === 0) return `${setupProgress()}<section class="card card-pad setup-card"><form data-form="setupRoute">
-      <label class="field">Where are you going?<input name="destination" value="${escape(c.destination)}" placeholder="e.g. School or Masaka" required maxlength="100" autocomplete="off"></label>
+      ${itemTiles()}<div class="setup-route-fields"><label class="field">Where are you going?<input name="destination" value="${escape(c.destination)}" placeholder="e.g. School or Masaka" required maxlength="100" autocomplete="off"></label>
       <label class="field">How many minutes away?<input name="duration" type="number" inputmode="numeric" min="3" max="999" value="${c.duration}" required><span class="field-note">We’ll warn you 3 minutes before arrival. On a 3-minute trip, the warning starts as you leave.</span></label>
       ${demo ? '' : `<div class="map-entry">${button('openTripMap', c.destinationPoint ? 'Change destination pin' : 'Choose on map', 'outline full', '', 'pin')}<p class="field-note">${c.destinationPoint ? 'Destination pin selected.' : 'Optional GPS pin. This map does not calculate traffic or arrival time.'}</p></div>`}
       <details class="form-details"><summary>Starting point & parking (optional)</summary>
@@ -194,13 +226,13 @@
       <label class="field">Travelling as<select name="transport"><option value="passenger" ${c.transport !== 'car' ? 'selected' : ''}>Passenger</option><option value="car" ${c.transport === 'car' ? 'selected' : ''}>Driver</option></select></label>
       <label class="checkbox-label"><input name="saveParking" type="checkbox" ${c.saveParking ? 'checked' : ''}><span>Save a parking note when I arrive</span></label>
       <label class="field">Parking note<input name="parkingNote" value="${escape(c.parkingNote)}" maxlength="160" placeholder="e.g. Near the entrance"></label></details>
-      <button class="button primary full" type="submit">Next: your things ${icon('arrow')}</button></form></section>
+      </div><button class="button primary full" type="submit">Next: check reminder ${icon('arrow')}</button></form></section>
       ${window.BoothyNative?.available ? '' : demo ? button('exitDemo', 'Use for a real trip', 'text-button') : `<div class="demo-entry">${button('tryDemo', 'Try a demo first', 'text-button')}</div>`}`;
     return `${setupProgress()}<section class="card card-pad setup-card"><form data-form="setupItems">
-      <label class="field">What are you taking?<input name="items" value="${escape(c.items.join(', '))}" required maxlength="400" placeholder="Phone, bag, keys"><span class="field-note">Separate items with commas.</span></label>
+      ${itemTiles()}<input type="hidden" name="items" value="${escape(c.items.join(', '))}">
       <div class="trip-summary"><span>Going to</span><strong>${escape(c.destination)}</strong><span>About ${c.duration} minutes · reminder 3 minutes before arrival${Number(c.duration)<=3 ? " · warning starts at departure" : ""}</span></div>
       <p class="small-copy">${window.BoothyNative?.available ? (window.BoothyNative.ready() ? "Android scheduling enabled." : "Enable phone reminders in Sound & notifications before starting.") : "Keep Boothy open for timely alerts."}</p><p class="alert-summary">Sound ${window.BoothyDevice?.options().sound ? 'on' : 'off'} · Voice ${window.BoothyVoice?.enabled() ? 'on' : 'off'} · Phone alerts ${window.BoothyDevice?.status() === 'enabled' ? 'on' : 'off'}</p>
-      ${!alertsReviewed ? button("reviewAlerts", "Set up sound & voice", "outline full") : ""}<div class="button-row">${button('setupBack', 'Back', 'outline')}<button type="submit" class="button primary">${demo ? 'Start demo' : 'Start ride'} ${icon('arrow')}</button></div>
+      ${!alertsReviewed ? button("reviewAlerts", "Set up sound & voice", "outline full") : ""}<div class="button-row">${button('setupBack', 'Back', 'outline')}<button type="submit" class="button primary">${demo ? 'Start demo' : 'Start trip'} ${icon('arrow')}</button></div>
       </form></section><button class="text-button" data-tab="reminders">Sound & notification settings ${icon('arrow')}</button>`;
   }
 
@@ -211,6 +243,8 @@
       <span class="trip-emblem">${icon("bag")}</span><h2 class="destination-title">${escape(r.destination)}</h2>
       <p class="arrival-estimate">${real ? `<strong id="ride-eta">${!M.routeFresh(r) ? 'Live timing paused' : remaining > 0 ? 'About ' + remaining + ' min to arrival' : 'Estimate reached'}</strong>` : `<strong>${remaining} demo minutes left</strong>`}</p>
       <p class="small-copy">${real ? (r.needsResume ? 'Your trip time needs checking. Enter a new time below to resume reminders.' : r.etaSource === 'route' ? (M.routeFresh(r) ? 'Updated from your road route.' : 'Reconnect location or enter a new time below. Arrival warnings are paused.') : 'Manual estimate · update it if traffic changes.') : 'Use the controls below to preview the reminders.'}</p>
+      <div class="journey-timer"><span>TO ESTIMATED ARRIVAL</span><strong id="ride-countdown">${M.routeFresh(r)?clock(M.remainingSeconds(r)):"—:—"}</strong><svg viewBox="0 0 300 65" aria-hidden="true"><path d="M15 40C65 40 55 10 100 18S160 65 210 40 250 12 285 25"/><circle cx="15" cy="40" r="5"/><circle cx="285" cy="25" r="5"/></svg></div>
+      <div class="belonging-chips">${r.items.map(i=>`<span>${icon(belongingIcon(i.name))}${escape(i.name)}${i.checked?' ✓':''}</span>`).join('')}</div>
       <div class="timing-strip"><span>3-min warning</span><span>1-min snooze</span></div>
       ${button('openChecklist', checked === r.items.length ? 'Review my things' : 'Check my things', 'primary full', '', 'bag')}
       <div class="trip-secondary">${button('arrive', real ? 'I’ve arrived' : 'Preview arrival', 'outline full', '', 'pin')}</div>
@@ -229,7 +263,7 @@
     const completed = r.end.done && count === r.items.length && r.transit.status !== 'due';
     if (completed) return `<section class="card card-pad complete-trip"><span class="completion-mark">${icon('check')}</span><h2>All your things are with you.</h2><p class="small-copy">${escape(r.destination)}</p>${button('newRide', 'Start another trip', 'primary full')}</section>`;
     return `<section class="card card-pad"><div class="card-top"><span class="section-label">YOU’VE ARRIVED</span><span class="pill">${count}/${r.items.length} collected</span></div><h2 class="destination-title">Got everything?</h2><p class="small-copy">Tick each item once it’s with you.</p>
-      <div class="checklist">${checklistMarkup()}</div>
+      <div class="collection-progress" aria-label="${count} of ${r.items.length} items collected"><span style="width:${r.items.length?count/r.items.length*100:0}%"></span></div><div class="checklist">${checklistMarkup()}</div>
       ${button('finishTrip', 'Finish trip', 'primary full', count !== r.items.length ? 'disabled' : '')}
       ${r.transit.status === 'due' ? '<p class="small-copy">You also have a reminder to handle above.</p>' : ''}
       ${r.saveParking && state.parking ? '<button class="text-button" data-tab="parking">View saved parking '+icon('arrow')+'</button>' : ''}
@@ -313,11 +347,14 @@
     const focus = document.activeElement;
     const action = focus?.dataset?.action, itemId = focus?.dataset?.id;
     const titles = {
-      ride: ['YOUR TRAVEL COMPANION', state.ride.stage === 'inTransit' ? 'Your trip' : state.ride.stage === 'arrived' ? 'Before you go' : 'Take the ride. Keep your things.', state.ride.stage === 'ready' ? 'A timely reminder before you step out.' : ''],
+      ride: ['', state.ride.stage === 'inTransit' ? 'Your trip' : state.ride.stage === 'arrived' ? 'Before you go' : setupStep===0?'What are you taking?':'Ready when you are.', state.ride.stage === 'ready' ? 'Pick your things. We’ll give you a nudge.' : ''],
       things: ['', 'Your things, remembered.', ''],
       help: ['', 'A little help.', ''],
       feedback: ['', 'Help improve Boothy.', ''],
-      reminders: ['', 'Make it your reminder.', ''],
+      reminders: ['', 'Your kind of reminder.', ''],
+      history: ['', 'Your trips', 'A little peace of mind.'],
+      account: ['', 'Account & backup', 'Your essentials, wherever you go.'],
+      welcome: ['', '', ''],
       parking: ['', 'Your parking spot', '']
     };
     const title = titles[tab] || titles.ride;
@@ -327,7 +364,7 @@
     $('#page-eyebrow').textContent = title[0]; $('#page-title').textContent = title[1]; $('#page-subtitle').textContent = title[2];
     document.querySelectorAll('.nav-item').forEach(el => { el.classList.toggle('active', el.dataset.tab === tab); if (el.dataset.tab === tab) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); });
     $('#notice-region').innerHTML = notices();
-    $('#view').innerHTML = tab === 'reminders' ? remindersView() : tab === 'things' ? thingsView() : tab === 'help' ? helpView() : tab === 'feedback' ? feedbackView() : tab === 'parking' ? parkingView() : state.ride.stage === 'inTransit' ? transitView() : state.ride.stage === 'arrived' ? arrivalView() : readyView();
+    $('#view').innerHTML = tab === 'welcome' ? welcomeView() : tab === 'account' ? accountView() : tab === 'history' ? historyView() : tab === 'reminders' ? remindersView() : tab === 'things' ? thingsView() : tab === 'help' ? helpView() : tab === 'feedback' ? feedbackView() : tab === 'parking' ? parkingView() : state.ride.stage === 'inTransit' ? transitView() : state.ride.stage === 'arrived' ? arrivalView() : readyView();
     $('#context-panel').innerHTML = context();
     $('#storage-warning').hidden = storageOK;
     if (action && !focus?.closest('#belongings-popup')) document.querySelector(`[data-action="${action}"]${itemId !== undefined ? `[data-id="${itemId}"]` : ''}`)?.focus({ preventScroll: true });
@@ -362,6 +399,19 @@
       catch { report.focus(); report.select(); $('#feedback-result').textContent='Select and copy the report, then email it to alabivictordaniel@gmail.com.'; }
       return;
     }
+    if (a === 'account') { changeTab('account'); return; }
+    if (a === 'manageAccount') { await window.BoothyNative?.account(); refreshAccount(); return; }
+    if (a === 'refreshAccount') { refreshAccount(); return; }
+    if (a === 'toggleSetupItem') {
+      const c=setupConfig(),name=control.dataset.name;
+      c.items=c.items.includes(name)?c.items.filter(x=>x!==name):[...c.items,name].slice(0,12);
+      render();return;
+    }
+    if (a === 'addSetupItem') {
+      let d=$('#add-item');if(!d){d=document.createElement('dialog');d.id='add-item';d.className='belongings-popup';document.body.append(d);}
+      d.innerHTML=`<h2>One more thing?</h2><form data-form="addSetupItem"><label class="field">Item name<input name="name" required maxlength="50" autocomplete="off" placeholder="e.g. Water bottle"></label><button class="button primary full" type="submit">Add item</button></form>${button('closeAddItem','Cancel','outline full')}`;d.showModal();return;
+    }
+    if (a === 'closeAddItem') { $('#add-item')?.close();return; }
     if (a === 'openMenu') { window.BoothyTheme?.sync(); $('#app-menu').showModal(); return; }
     if (a === 'closeMenu') { $('#app-menu').close(); return; }
     if (a === 'nativeDiagnostics') { const entries=await window.BoothyNative?.diagnostics(); const out=$('.native-diagnostics'); if(out) out.textContent=Array.isArray(entries) ? entries.slice(0,12).map(e=>new Date(e.time).toLocaleTimeString()+' · '+e.event).join(' / ') : 'Could not load diagnostics.';return; }
@@ -513,7 +563,13 @@
       if (text(name)) return true;
       f(name).setCustomValidity('Please enter a message, not just spaces.'); f(name).reportValidity(); return false;
     };
-    if (form.dataset.form === 'setupRoute') {
+    if (form.dataset.form === 'addSetupItem') {
+      const name=text('name');if(!name)return;
+      const c=setupConfig();if(c.items.length>=12){toast('Up to 12 items per trip.');return;}
+      if(!c.items.some(x=>x.toLowerCase()===name.toLowerCase()))c.items=[...c.items,name];
+      $('#add-item')?.close();render();return;
+    } else if (form.dataset.form === 'setupRoute') {
+      if(!setupConfig().items.some(x=>x.trim())){toast('Choose at least one item.');return;}
       if (!requireText('destination')) return;
       setupDraft = { ...setupConfig(), destination: text('destination'), duration: Number(f('duration').value), origin: text('origin') || 'Starting point', transport: f('transport').value, saveParking: f('saveParking').checked, parkingNote: text('parkingNote') };
       setupStep = 1; render(); $('#view input')?.focus();
@@ -580,14 +636,17 @@
     if(state.ride.completionAnnounced&&!previous.completionAnnounced)toast('All items collected.');
     if(state.ride.preArrival?.snoozeUntil!==previous.preArrival?.snoozeUntil&&state.ride.preArrival?.snoozeUntil)toast('Reminder snoozed for 1 minute. Arrival estimate unchanged.');
   });
+  document.addEventListener('boothyaccountchanged',()=>{if(['account','history'].includes(tab))refreshAccount();});
   document.addEventListener('boothynativecapabilities',()=>{if(tab==='reminders')render();});
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncClock();if(['account','history'].includes(tab))refreshAccount(); } });
   window.addEventListener('storage', e => {
     if (!window.BoothyNative?.available && e.key === KEY && e.newValue) { state = M.restore(e.newValue); render(); syncClock(); }
   });
-  window.addEventListener('hashchange', () => { if (openNotification()) return; const next = location.hash.slice(1); if (['ride', 'things', 'reminders', 'parking', 'help', 'feedback'].includes(next) && next !== tab) { tab = next; render(); } });
+  window.addEventListener('hashchange', () => { if (openNotification()) return; const next = location.hash.slice(1); if (['ride', 'things', 'reminders', 'parking', 'help', 'feedback', 'history', 'account', 'welcome'].includes(next) && next !== tab) { tab = next; render(); } });
   window.BoothyBack=()=>{const dialog=document.querySelector('dialog[open]');if(!dialog)return false;if(dialog.id==='belongings-popup'){send('interactReminder');closePopup();}else dialog.close();return true;};
   window.BoothyTheme?.sync();
+  const accountButton = document.querySelector('#account-button');
+  if (accountButton) accountButton.hidden = false;
   const nativeSaved = window.BoothyNative?.restore();
   if (nativeSaved) state = M.restore(nativeSaved);
   else window.BoothyNative?.init(state,window.BoothyDevice?.options(),window.BoothyVoice?.enabled());
@@ -595,6 +654,7 @@
   if (state.ride.stage === 'detecting') send('depart');
   syncClock();
   openNotification();
+  if(['account','history'].includes(tab))refreshAccount();
   setInterval(syncClock, 1000);
 })();
 

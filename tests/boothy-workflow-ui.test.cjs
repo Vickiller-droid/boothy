@@ -13,7 +13,7 @@ function harness(initial){
  const prefs={sound:false,vibration:false};let voice=false;
  const window={BoothyFeedback:F,BoothyModel:M,BoothyNative:{available:true,restore:()=>JSON.stringify(initial),ready:()=>true,ownsAlerts:()=>true,tick(){},command:(a,d)=>{commands.push(a);return Promise.resolve(true);},sync:()=>Promise.resolve(true)},BoothyDevice:{options:()=>prefs,status:()=> 'enabled',setOption:(n,v)=>prefs[n]=v,confirmItem:()=>calls.ticks++,stopSound:()=>calls.stops++,unlockAudio(){}},BoothyVoice:{enabled:()=>voice,setEnabled:v=>voice=v,stop(){}},addEventListener(){},scrollTo(){}};
  vm.runInNewContext(fs.readFileSync('public/boothy/app.js','utf8'),{window,document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{hash:'#ride'},history:{replaceState(){}},setInterval(){},setTimeout(){},clearTimeout(){},Date,console});
- return {nodes,listeners,commands,calls,prefs,feedback:async values=>listeners.submit({preventDefault(){},target:{closest:()=>({dataset:{form:'feedback'},reportValidity:()=>true,elements:{namedItem:n=>({value:values[n]||''})}})}}),click:async action=>listeners.click({target:{closest:s=>s==='[data-action]'?{dataset:{action}}:null}}),state:s=>listeners.boothynativestate({detail:JSON.stringify(s)}),submit:async()=>listeners.submit({preventDefault(){},target:{closest:()=>({dataset:{form:'setupItems'},reportValidity:()=>true,elements:{namedItem:()=>({value:'Phone, Bag'})}})}})};
+ return {nodes,listeners,commands,calls,prefs,feedback:async values=>listeners.submit({preventDefault(){},target:{closest:()=>({dataset:{form:'feedback'},reportValidity:()=>true,elements:{namedItem:n=>({value:values[n]||''})}})}}),click:async (action,data={})=>listeners.click({target:{closest:s=>s==='[data-action]'?{dataset:{action,...data}}:null}}),state:s=>listeners.boothynativestate({detail:JSON.stringify(s)}),submit:async()=>listeners.submit({preventDefault(){},target:{closest:()=>({dataset:{form:'setupItems'},reportValidity:()=>true,elements:{namedItem:()=>({value:'Phone, Bag'})}})}})};
 }
 test('first real trip requires explicit audio review, visual-only is a deliberate choice',async()=>{
  const h=harness(M.initial());await h.submit();
@@ -72,4 +72,26 @@ test('editing feedback hides the old draft until it is regenerated',async()=>{
  h.listeners.input({target:{closest:s=>s==='[data-form=feedback]'?{}:null}});
  assert.equal(h.nodes.get('#feedback-draft').hidden,true);
  assert.match(h.nodes.get('#feedback-result').textContent,/latest changes/);
+});
+
+
+test('belongings tiles change only the setup draft and escape custom item labels',async()=>{
+ const s=M.initial();s.config.items=['Bag','<img src=x onerror=alert(1)>'];
+ const h=harness(s);
+ assert.match(h.nodes.get('#view').innerHTML,/&lt;img src=x onerror=alert\(1\)&gt;/);
+ await h.click('toggleSetupItem',{name:'Keys'});
+ assert.match(h.nodes.get('#view').innerHTML,/data-name="Keys" aria-pressed="true"/);
+ await h.click('toggleSetupItem',{name:'Keys'});
+ assert.match(h.nodes.get('#view').innerHTML,/data-name="Keys" aria-pressed="false"/);
+ assert.equal(h.commands.length,0);
+ assert.deepEqual(s.config.items,['Bag','<img src=x onerror=alert(1)>']);
+});
+
+test('new countdown is arrival ETA and stale route timing is not presented as running',()=>{
+ let s=M.initial();s.config.duration=5;s=M.transition(s,'depart',{nowMs:Date.now()});
+ const h=harness(s);
+ assert.match(h.nodes.get('#view').innerHTML,/TO ESTIMATED ARRIVAL/);
+ s=M.transition(s,'updateRouteEta',{rideId:s.ride.id,seconds:300,observedAt:Date.now(),nowMs:Date.now()});
+ s=M.transition(s,'pauseRoute');h.state(s);
+ assert.match(h.nodes.get('#view').innerHTML,/id="ride-countdown">—:—/);
 });

@@ -1,13 +1,22 @@
 plugins { id 'com.android.application' }
+def firebaseConfig = file('google-services.json').exists() ? new groovy.json.JsonSlurper().parse(file('google-services.json')) : [:]
+def firebaseClient = firebaseConfig.client?.find { it.client_info?.android_client_info?.package_name == 'dev.boothy.app' }
+def cloudFields = [
+    FIREBASE_APP_ID: firebaseClient?.client_info?.mobilesdk_app_id,
+    FIREBASE_API_KEY: firebaseClient?.api_key?.getAt(0)?.current_key,
+    FIREBASE_PROJECT_ID: firebaseConfig.project_info?.project_id,
+    GOOGLE_WEB_CLIENT_ID: firebaseClient?.oauth_client?.find { it.client_type == 3 }?.client_id
+]
 android {
     namespace 'dev.boothy.app'
     compileSdk 36
     defaultConfig {
         applicationId 'dev.boothy.app'
+        cloudFields.each { name, value -> buildConfigField 'String', name, '"' + (value ?: '').replace('\\','\\\\').replace('"','\\"') + '"' }
         minSdk 26
         targetSdk 36
-        versionCode 6
-        versionName '0.2.5-early-access'
+        versionCode 7
+        versionName '0.3.0-account-preview'
         buildConfigField 'String', 'MAPS_KEY', '"' + (System.getenv('BOOTHY_GOOGLE_MAPS_ANDROID_KEY') ?: '').replace('\\','\\\\').replace('"','\\"') + '"'
     }
     signingConfigs {
@@ -37,6 +46,12 @@ tasks.register('bundleBoothy', Sync) {
 tasks.named('preBuild') { dependsOn 'bundleBoothy' }
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    implementation platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.activity:activity:1.10.1'
     testImplementation 'junit:junit:4.13.2'

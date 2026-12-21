@@ -10,7 +10,7 @@ with zipfile.ZipFile(apk) as z:
             files.append(src.name)
     html = z.read('assets/boothy/index.html').decode()
     assert 'android-bootstrap.js' in html
-    assert 'reliability-6' in html
+    assert 'design.css?v=design-1' in html, 'Approved design stylesheet is not linked'
     app = z.read('assets/boothy/app.js').decode()
     assert "button('popupCheck', 'Check my things'" not in app
     assert 'buildVersion' in app
